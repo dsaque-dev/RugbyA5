@@ -32,11 +32,11 @@ const STATUS_LABEL: Record<MatchState['status'], string> = {
               <article class="match" [class.played]="m.status === 'played'">
                 <div class="head">
                   <span>{{ m.id }} · T{{ m.field }} · {{ m.stage === 'pool' ? 'Poule' : 'Classement' }}</span>
-                  <span class="status">{{ label(m) }}</span>
+                  <span class="status" [class]="'status ' + m.status">{{ m.status === 'played' ? '✓ ' : '' }}{{ label(m) }}</span>
                 </div>
                 <div class="teams">
                   <span>{{ svc.teamName()(m.homeId) }}</span>
-                  <span class="vs">{{ m.homeScore ?? '' }}{{ m.homeScore !== undefined ? ' - ' : 'contre' }}{{ m.awayScore ?? '' }}</span>
+                  <span class="vs" [class.final]="m.homeScore !== undefined">{{ m.homeScore ?? '' }}{{ m.homeScore !== undefined ? ' - ' : 'contre' }}{{ m.awayScore ?? '' }}</span>
                   <span>{{ svc.teamName()(m.awayId) }}</span>
                 </div>
                 <div class="muted">Arbitre : {{ referees(m) }}</div>
@@ -51,7 +51,7 @@ const STATUS_LABEL: Record<MatchState['status'], string> = {
                     <div class="entry">
                       <input type="number" min="0" inputmode="numeric" #h [value]="m.homeScore ?? ''" aria-label="Essais équipe 1" />
                       <input type="number" min="0" inputmode="numeric" #a [value]="m.awayScore ?? ''" aria-label="Essais équipe 2" />
-                      <button type="button" class="primary" (click)="save(m, h.value, a.value)">Valider</button>
+                      <button type="button" [class.primary]="m.status !== 'played'" [class.edit]="m.status === 'played'" (click)="save(m, h.value, a.value)">{{ m.status === 'played' ? 'Modifier le score' : 'Valider le score' }}</button>
                       @if (m.homeScore !== undefined) { <button type="button" class="link" (click)="svc.clearScore(m.id)">Effacer</button> }
                     </div>
                     @if (m.result && m.result.home.handicap + m.result.away.handicap > 0) {
