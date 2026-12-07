@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { composePools, seededRandom, seedOrder, findTemplate, checkAssignment } from '../../src/index.js';
+import { composePools, clubConflicts, seededRandom, seedOrder, findTemplate, checkAssignment } from '../../src/index.js';
 
 const ranked = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `t${i + 1}`, regionalRank: i + 1 }));
 
@@ -55,5 +55,37 @@ describe('composition des poules', () => {
     const p = findTemplate('open-4')!.program;
     expect(() => composePools(p, ranked(5), seededRandom(1))).toThrow(RangeError);
     expect(() => composePools(p, [...ranked(3), { id: 't1' }], seededRandom(1))).toThrow(RangeError);
+  });
+
+  describe('séparation des clubs', () => {
+    const p = findTemplate('open-8-1t')!.program;
+    it('deux équipes du même club en tête de série sont séparées avec le moins de changements', () => {
+      const teams = ranked(8).map((t) => ({ ...t, club: t.id === 't1' || t.id === 't4' ? 'PUC' : t.id }));
+      const sans = composePools(p, ranked(8), seededRandom(1));
+      expect(sans['A.1']).toBe('t1');
+      expect(sans['A.2']).toBe('t4');
+      const a = composePools(p, teams, seededRandom(1));
+      expect(clubConflicts(p, a, teams)).toEqual([]);
+      expect(checkAssignment(p, a)).toEqual([]);
+      expect(a['A.1']).toBe('t1');
+      expect(a['B.1']).toBe('t2');
+    });
+
+    it('quatre équipes du même club : deux par poule, aucun conflit évitable ignoré', () => {
+      const teams = ranked(8).map((t) => ({ ...t, club: ['t1', 't2', 't3', 't4'].includes(t.id) ? 'X' : t.id }));
+      const a = composePools(p, teams, seededRandom(1));
+      expect(clubConflicts(p, a, teams)).toHaveLength(2);
+    });
+
+    it('trois équipes du même club pour deux poules : une seule paire en conflit', () => {
+      const teams = ranked(6).map((t) => ({ ...t, club: ['t1', 't2', 't3'].includes(t.id) ? 'X' : t.id }));
+      const six = findTemplate('open-6')!.program;
+      const a = composePools(six, teams, seededRandom(1));
+      expect(clubConflicts(six, a, teams)).toHaveLength(1);
+    });
+
+    it('sans club : même résultat que le serpentin simple', () => {
+      expect(composePools(p, ranked(8), seededRandom(1))).toEqual(composePools(p, ranked(8).map((t) => ({ ...t, club: undefined })) as never, seededRandom(1)));
+    });
   });
 });
