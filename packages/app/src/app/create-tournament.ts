@@ -1,0 +1,156 @@
+import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
+import { composePools, recommendHalfMinutes, seededRandom, type CategoryCode } from '@rugby-a5/rules';
+import { CATEGORY_LABELS, FORMATS, programFor, type FormatChoice } from './formats';
+import type { StoredTournament } from './storage';
+import { TournamentService } from './tournament.service';
+
+interface TeamRow {
+  name: string;
+  club: string;
+  category: CategoryCode;
+  rank: string;
+}
+
+@Component({
+  selector: 'app-create-tournament',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <section>
+      <h2>Nouveau tournoi</h2>
+      <label>Nom <input [value]="name()" (input)="name.set(val($event))" placeholder="Open masculin, Rueil" /></label>
+      <label>Date <input type="date" [value]="date()" (input)="date.set(val($event))" /></label>
+      <label>Format
+        <select (change)="setFormat(val($event))">
+          @for (f of formats; track f.key) {
+            <option [value]="f.key" [selected]="f.key === format().key">{{ f.label }}{{ f.confirmed ? '' : ' (à confirmer)' }}</option>
+          }
+        </select>
+      </label>
+      @if (format().note) { <p class="muted">{{ format().note }}</p> }
+
+      <h3>Équipes ({{ format().teams }})</h3>
+      @for (t of teams(); track $index) {
+        <div class="team">
+          <input [value]="t.name" (input)="update($index, 'name', val($event))" [placeholder]="'Équipe ' + ($index + 1)" />
+          <input [value]="t.club" (input)="update($index, 'club', val($event))" placeholder="Club" />
+          @if (format().feria) {
+            <select (change)="update($index, 'category', val($event))">
+              @for (c of categories; track c[0]) {
+                <option [value]="c[0]" [selected]="c[0] === t.category">{{ c[1] }}</option>
+              }
+            </select>
+          } @else {
+            <input class="rank" type="number" min="1" [value]="t.rank" (input)="update($index, 'rank', val($event))" placeholder="Rang rég." />
+          }
+        </div>
+      }
+      <p class="muted">
+        Le rang régional sert à répartir les équipes dans les poules en serpentin. Sans rang, le tirage est au sort.
+        Les équipes d'un même club sont séparées quand c'est possible.
+      </p>
+
+      <h3>Horaires</h3>
+      <label>Premier match <input type="time" [value]="start()" (input)="start.set(val($event))" /></label>
+      <label>Durée disponible (minutes) <input type="number" min="30" [value]="window()" (input)="window.set(+val($event))" /></label>
+      <label>Transition entre deux matchs (minutes) <input type="number" min="0" [value]="transition()" (input)="transition.set(+val($event))" /></label>
+      <label>Durée d'une mi-temps (minutes)
+        <input type="number" min="3" max="10" [value]="half()" (input)="half.set(+val($event))" />
+      </label>
+      @if (recommended() !== null) {
+        <p class="muted">Durée recommandée : {{ recommended() }} min (60 min de jeu maximum par équipe).
+          @if (half() !== recommended()) { <button type="button" class="link" (click)="half.set(recommended()!)">Utiliser {{ recommended() }} min</button> }
+        </p>
+      } @else {
+        <p class="warn">Aucune durée de 5 à 7 minutes ne tient dans la plage disponible.</p>
+      }
+
+      @if (error()) { <p class="warn">{{ error() }}</p> }
+      <button type="button" class="primary" [disabled]="!canCreate()" (click)="create()">Créer et composer les poules</button>
+    </section>
+  `,
+})
+export class CreateTournament {
+  private readonly svc = inject(TournamentService);
+  readonly created = output<void>();
+
+  protected readonly formats = FORMATS;
+  protected readonly categories = Object.entries(CATEGORY_LABELS);
+  protected readonly name = signal('');
+  protected readonly date = signal(new Date().toISOString().slice(0, 10));
+  protected readonly format = signal<FormatChoice>(FORMATS[1]!);
+  protected readonly teams = signal<TeamRow[]>(this.blank(FORMATS[1]!.teams));
+  protected readonly start = signal('09:45');
+  protected readonly window = signal(210);
+  protected readonly transition = signal(2);
+  protected readonly half = signal(7);
+  protected readonly error = signal('');
+
+  protected readonly recommended = computed(() =>
+    recommendHalfMinutes(programFor(this.format().key), { transitionMinutes: this.transition(), windowMinutes: this.window() }),
+  );
+  protected readonly canCreate = computed(
+    () => this.name().trim() !== '' && this.teams().every((t) => t.name.trim() !== ''),
+  );
+
+  protected val(e: Event): string {
+    return (e.target as HTMLInputElement).value;
+  }
+
+  private blank(n: number): TeamRow[] {
+    return Array.from({ length: n }, () => ({ name: '', club: '', category: 'MIXTE' as CategoryCode, rank: '' }));
+  }
+
+  protected setFormat(key: string): void {
+    const f = FORMATS.find((x) => x.key === key)!;
+    this.format.set(f);
+    const old = this.teams();
+    this.teams.set(Array.from({ length: f.teams }, (_, i) => old[i] ?? this.blank(1)[0]!));
+    this.half.set(this.recommended() ?? 6);
+  }
+
+  protected update(i: number, field: keyof TeamRow, value: string): void {
+    this.teams.update((ts) => ts.map((t, k) => (k === i ? { ...t, [field]: value } : t)));
+  }
+
+  protected async create(): Promise<void> {
+    const f = this.format();
+    const program = programFor(f.key);
+    const rows = this.teams();
+    const ids = rows.map((_, i) => `t${i + 1}`);
+    const seed = Date.now() % 2147483647;
+    try {
+      const assignment = composePools(
+        program,
+        rows.map((r, i) => ({
+          id: ids[i]!,
+          ...(r.rank !== '' ? { regionalRank: Number(r.rank) } : {}),
+          ...(r.club.trim() ? { club: r.club.trim().toLowerCase() } : {}),
+        })),
+        seededRandom(seed),
+      );
+      const [h, m] = this.start().split(':').map(Number);
+      const stored: StoredTournament = {
+        id: crypto.randomUUID(),
+        name: this.name().trim(),
+        date: this.date(),
+        formatKey: f.key,
+        assignment: { ...assignment },
+        teams: rows.map((r, i) => ({
+          id: ids[i]!,
+          name: r.name.trim(),
+          ...(f.feria ? { category: r.category } : {}),
+          ...(r.club.trim() ? { club: r.club.trim() } : {}),
+        })),
+        halfMinutes: this.half(),
+        transitionMinutes: this.transition(),
+        startMinutes: (h ?? 9) * 60 + (m ?? 0),
+        seed,
+        createdAt: new Date().toISOString(),
+      };
+      await this.svc.create(stored);
+      this.created.emit();
+    } catch (e) {
+      this.error.set((e as Error).message);
+    }
+  }
+}
