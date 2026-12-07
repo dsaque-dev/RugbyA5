@@ -37,11 +37,9 @@ export type TournamentEvent = Base &
     | { type: 'forfeit_declared'; matchId: string; side: Side }
     | { type: 'forfeit_cleared'; matchId: string }
     | { type: 'sudden_death_won'; matchId: string; side: Side }
-    /** Égalité en match de classement de féria : l'organisateur désigne qui avance (règle de la ligue à confirmer). */
-    | { type: 'tie_resolved'; matchId: string; side: Side }
   );
 
-export type MatchStatus = 'waiting' | 'ready' | 'needs_sudden_death' | 'needs_tie_decision' | 'played';
+export type MatchStatus = 'waiting' | 'ready' | 'needs_sudden_death' | 'played';
 
 export interface MatchState {
   id: string;
@@ -63,6 +61,8 @@ export interface MatchState {
   winnerId?: TeamId;
   loserId?: TeamId;
   bySuddenDeath?: boolean;
+  /** Féria, match qui ne mène à aucun autre match : égalité sur le score avec bonus = même place pour les deux équipes. */
+  sharedPlace?: boolean;
   /** Résultat calculé par le moteur de règles (points, bonus). */
   result?: import('@rugby-a5/rules').MatchResult;
 }

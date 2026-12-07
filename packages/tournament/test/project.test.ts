@@ -141,19 +141,47 @@ describe('suivi de tournoi : féria 12', () => {
   });
 });
 
-describe('suivi de tournoi : égalité parfaite en féria', () => {
-  it('égalité nette en match de classement : décision de l\'organisateur', () => {
-    const base = setupOf('feria-12', FERIA_RULES, Object.fromEntries(positions(findTemplate('feria-12')!.program).map((p) => [p, 'MIXTE' as CategoryCode])));
-    const pool: TournamentEvent[] = [];
-    for (const m of base.program.matches.filter((x) => x.stage === 'pool')) {
-      const h = m.home as { n: number };
-      const a = m.away as { n: number };
-      pool.push(score(m.id, h.n < a.n ? 2 : 0, h.n < a.n ? 0 : 2));
-    }
+describe('suivi de tournoi : égalité en féria', () => {
+  const allMixte = Object.fromEntries(positions(findTemplate('feria-12')!.program).map((p) => [p, 'MIXTE' as CategoryCode]));
+  const base = setupOf('feria-12', FERIA_RULES, allMixte);
+  const win = (m: { id: string; home: unknown; away: unknown }): TournamentEvent => {
+    const h = m.home as { n: number };
+    const a = m.away as { n: number };
+    return score(m.id, h.n < a.n ? 2 : 0, h.n < a.n ? 0 : 2);
+  };
+  const pool = base.program.matches.filter((x) => x.stage === 'pool').map(win);
+
+  it("égalité sur un match qui alimente la suite (demi-finale) : mort subite", () => {
     let s = projectTournament(base, [...pool, score('M7T1', 2, 2)]);
-    expect(s.matches.find((m) => m.id === 'M7T1')!.status).toBe('needs_tie_decision');
-    expect(s.warnings.join(' ')).toMatch(/M7T1/);
-    s = projectTournament(base, [...pool, score('M7T1', 2, 2), { id: 'tie', at: 'x', type: 'tie_resolved', matchId: 'M7T1', side: 'home' }]);
-    expect(s.matches.find((m) => m.id === 'M7T1')).toMatchObject({ status: 'played', winnerId: 't-P1.3', loserId: 't-P2.3' });
+    expect(s.matches.find((m) => m.id === 'M7T1')!.status).toBe('needs_sudden_death');
+    expect(s.matches.find((m) => m.id === 'M10T1')!.status).toBe('waiting');
+    s = projectTournament(base, [...pool, score('M7T1', 2, 2), { id: 'sd', at: 'x', type: 'sudden_death_won', matchId: 'M7T1', side: 'home' }]);
+    expect(s.matches.find((m) => m.id === 'M7T1')).toMatchObject({ status: 'played', winnerId: 't-P1.3', loserId: 't-P2.3', bySuddenDeath: true });
+  });
+
+  it("égalité à score terrain égal mais départagée par la grille : pas de mort subite", () => {
+    const mixed = setupOf('feria-12', FERIA_RULES, { ...allMixte, 'P1.3': 'P35' });
+    const s = projectTournament(mixed, [...pool, score('M7T1', 2, 2)]);
+    const m = s.matches.find((x) => x.id === 'M7T1')!;
+    expect(m.status).toBe('played');
+    expect(m.winnerId).toBe('t-P2.3');
+    expect(m.bySuddenDeath).toBe(false);
+  });
+
+  it("égalité en match de places finales (rien ne suit) : même place, pas de mort subite", () => {
+    const upTo = (events: TournamentEvent[]) => projectTournament(base, events);
+    const events: TournamentEvent[] = [...pool];
+    const decide = (id: string, h: number, a: number, sd?: 'home' | 'away') => {
+      events.push(score(id, h, a));
+      if (sd) events.push({ id: `sd-${id}`, at: 'x', type: 'sudden_death_won', matchId: id, side: sd });
+    };
+    // demi-finales de classement (M7 à M9, sur les deux terrains)
+    for (const id of ['M7T1', 'M7T2', 'M8T1', 'M8T2', 'M9T1', 'M9T2']) decide(id, 2, 0);
+    // matchs de places (M10 à M12) : M10T1 à égalité
+    decide('M10T1', 1, 1);
+    const m = upTo(events).matches.find((x) => x.id === 'M10T1')!;
+    expect(m).toMatchObject({ status: 'played', sharedPlace: true });
+    expect(m.winnerId).toBeUndefined();
+    expect(m.bySuddenDeath).toBeUndefined();
   });
 });

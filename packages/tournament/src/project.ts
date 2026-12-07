@@ -18,7 +18,6 @@ interface MatchInputs {
   score?: { home: number; away: number };
   forfeit?: Side;
   suddenDeath?: Side;
-  tie?: Side;
 }
 
 /** Rejoue le journal : pour chaque match, le dernier événement de chaque sorte l'emporte. */
@@ -34,12 +33,10 @@ function collect(events: readonly TournamentEvent[], matchIds: ReadonlySet<strin
       case 'score_entered':
         cur.score = { home: e.home, away: e.away };
         delete cur.suddenDeath;
-        delete cur.tie;
         break;
       case 'score_cleared':
         delete cur.score;
         delete cur.suddenDeath;
-        delete cur.tie;
         break;
       case 'forfeit_declared':
         cur.forfeit = e.side;
@@ -49,9 +46,6 @@ function collect(events: readonly TournamentEvent[], matchIds: ReadonlySet<strin
         break;
       case 'sudden_death_won':
         cur.suddenDeath = e.side;
-        break;
-      case 'tie_resolved':
-        cur.tie = e.side;
         break;
     }
     byMatch.set(e.matchId, cur);
@@ -72,6 +66,12 @@ export function projectTournament(setup: TournamentSetup, events: readonly Tourn
   const states = new Map<string, MatchState>();
   const poolResults = new Map<string, MatchResult[]>();
   const poolPlayed = new Map<string, number>();
+
+  // Un match « alimente » la suite quand son vainqueur ou son perdant joue un autre match.
+  const feeds = new Set<string>();
+  for (const m of program.matches) {
+    for (const r of [m.home, m.away]) if (r.kind === 'winner' || r.kind === 'loser') feeds.add(r.match);
+  }
 
   const sorted = [...program.matches].sort((a, b) => a.slot - b.slot || a.field - b.field);
 
@@ -155,7 +155,10 @@ export function projectTournament(setup: TournamentSetup, events: readonly Tourn
         poolResults.set(poolId, [...(poolResults.get(poolId) ?? []), result]);
         poolPlayed.set(poolId, (poolPlayed.get(poolId) ?? 0) + 1);
       } else {
-        const outcome = resolvePlacementMatch(rules, input, inp.suddenDeath);
+        // Égalité sur le score avec bonus : mort subite, sauf en féria pour un match qui ne mène à rien d'autre
+        // (même place pour les deux équipes).
+        const effective = feeds.has(m.id) ? { ...rules, placementTie: 'sudden_death' as const } : rules;
+        const outcome = resolvePlacementMatch(effective, input, inp.suddenDeath);
         if (!outcome) continue;
         state.result = outcome.result;
         if (outcome.status === 'decided') {
@@ -165,14 +168,9 @@ export function projectTournament(setup: TournamentSetup, events: readonly Tourn
           state.bySuddenDeath = outcome.bySuddenDeath;
         } else if (outcome.status === 'needs_sudden_death') {
           state.status = 'needs_sudden_death';
-        } else if (inp.tie) {
-          state.status = 'played';
-          const w = inp.tie;
-          state.winnerId = w === 'home' ? homeId : awayId;
-          state.loserId = w === 'home' ? awayId : homeId;
         } else {
-          state.status = 'needs_tie_decision';
-          warnings.push(`${m.id} : égalité en match de classement, à trancher pour la suite du programme`);
+          state.status = 'played';
+          state.sharedPlace = true;
         }
       }
     } catch (err) {
@@ -195,7 +193,7 @@ export function projectTournament(setup: TournamentSetup, events: readonly Tourn
 
 /** Prochains matchs à jouer : prêts et non joués, du créneau le plus proche. */
 export function nextMatches(state: TournamentState): MatchState[] {
-  const open = state.matches.filter((m) => m.status === 'ready' || m.status === 'needs_sudden_death' || m.status === 'needs_tie_decision');
+  const open = state.matches.filter((m) => m.status === 'ready' || m.status === 'needs_sudden_death');
   if (open.length === 0) return [];
   const first = Math.min(...open.map((m) => m.slot));
   return open.filter((m) => m.slot === first);
