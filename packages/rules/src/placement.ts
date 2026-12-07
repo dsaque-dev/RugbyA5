@@ -43,7 +43,7 @@ export function resolvePlacementMatch(
 
 /**
  * Nombre de joueurs sur le terrain en mort subite : 4 au début, un de moins chaque minute.
- * Le plancher à 1 joueur est une hypothèse, à confirmer avec la ligue.
+ * Le nombre de joueurs reste à 1 une fois atteint (confirmé).
  */
 export function suddenDeathPlayersOnField(elapsedSeconds: number): number {
   if (elapsedSeconds < 0) throw new RangeError('Temps négatif');

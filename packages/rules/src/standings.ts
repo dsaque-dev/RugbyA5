@@ -17,7 +17,7 @@ export interface StandingRow {
   triesDiff: number;
   /** Rang à égalité parfaite partagé (1, 2, 2, 4). */
   rank: number;
-  /** Vrai si une autre équipe est à égalité sur les trois critères : à trancher à la main. */
+  /** Vrai si une autre équipe est à égalité sur les trois critères : règle de la ligue à demander, à trancher à la main en attendant. */
   tied: boolean;
 }
 
