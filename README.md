@@ -26,3 +26,15 @@ npm run build
 - Départage : points, puis différence d'essais, puis essais marqués (pas de confrontation directe).
 - Feria : points, bonus et différence calculés sur le score avec bonus de grille (un niveau par catégorie).
 - Match de classement : mort subite en open (le point compte comme un essai), même place en feria.
+
+## Application (packages/app)
+
+Application Angular hors ligne (PWA) : création d'un tournoi, planning, saisie des scores, classements. Données gardées sur l'appareil (IndexedDB).
+
+```
+npm ci
+npm run build -w @rugby-a5/rules -w @rugby-a5/tournament
+cd packages/app && npx ng serve
+```
+
+Le mode hors ligne (service worker) n'est actif que dans le build de production (`ng build`).

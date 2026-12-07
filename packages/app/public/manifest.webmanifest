@@ -1,0 +1,9 @@
+{
+  "name": "Rugby à 5 · Tournoi",
+  "short_name": "Rugby à 5",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f6f8",
+  "theme_color": "#0b5d3b",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

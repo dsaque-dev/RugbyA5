@@ -1,0 +1,128 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import type { Side } from '@rugby-a5/rules';
+import type { MatchState } from '@rugby-a5/tournament';
+import { formatTime } from './formats';
+import { TournamentService } from './tournament.service';
+
+const STATUS_LABEL: Record<MatchState['status'], string> = {
+  waiting: 'En attente',
+  ready: 'À jouer',
+  needs_sudden_death: 'Mort subite',
+  played: 'Joué',
+};
+
+@Component({
+  selector: 'app-tournament-view',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (svc.current(); as t) {
+      <section>
+        <h2>{{ t.name }} <small>{{ t.date }}</small></h2>
+        <nav class="tabs">
+          <button type="button" [class.active]="tab() === 'matchs'" (click)="tab.set('matchs')">Matchs</button>
+          <button type="button" [class.active]="tab() === 'classements'" (click)="tab.set('classements')">Classements</button>
+        </nav>
+
+        @for (w of svc.state()?.warnings ?? []; track w) { <p class="warn">{{ w }}</p> }
+
+        @if (tab() === 'matchs') {
+          @for (slot of slots(); track slot.slot) {
+            <h3>{{ time(slot.matches[0]!) }} · créneau {{ slot.slot + 1 }}</h3>
+            @for (m of slot.matches; track m.id) {
+              <article class="match" [class.played]="m.status === 'played'">
+                <div class="head">
+                  <span>{{ m.id }} · T{{ m.field }} · {{ m.stage === 'pool' ? 'Poule' : 'Classement' }}</span>
+                  <span class="status">{{ label(m) }}</span>
+                </div>
+                <div class="teams">
+                  <span>{{ svc.teamName()(m.homeId) }}</span>
+                  <span class="vs">{{ m.homeScore ?? '' }}{{ m.homeScore !== undefined ? ' - ' : 'contre' }}{{ m.awayScore ?? '' }}</span>
+                  <span>{{ svc.teamName()(m.awayId) }}</span>
+                </div>
+                <div class="muted">Arbitre : {{ referees(m) }}</div>
+
+                @if (m.homeId && m.awayId) {
+                  @if (m.status === 'needs_sudden_death') {
+                    <p class="warn">Égalité{{ m.result ? ' (' + m.result.home.score + ' - ' + m.result.away.score + ' avec bonus)' : '' }} : mort subite. Qui marque ?</p>
+                    <button type="button" (click)="svc.suddenDeath(m.id, 'home')">{{ svc.teamName()(m.homeId) }}</button>
+                    <button type="button" (click)="svc.suddenDeath(m.id, 'away')">{{ svc.teamName()(m.awayId) }}</button>
+                  }
+                  @if (m.status !== 'waiting') {
+                    <div class="entry">
+                      <input type="number" min="0" inputmode="numeric" #h [value]="m.homeScore ?? ''" aria-label="Essais équipe 1" />
+                      <input type="number" min="0" inputmode="numeric" #a [value]="m.awayScore ?? ''" aria-label="Essais équipe 2" />
+                      <button type="button" class="primary" (click)="save(m, h.value, a.value)">Valider</button>
+                      @if (m.homeScore !== undefined) { <button type="button" class="link" (click)="svc.clearScore(m.id)">Effacer</button> }
+                    </div>
+                    @if (m.result && m.result.home.handicap + m.result.away.handicap > 0) {
+                      <p class="muted">Avec la grille : {{ m.result.home.score }} - {{ m.result.away.score }}</p>
+                    }
+                    <div class="forfeit">
+                      @if (m.forfeit) {
+                        <span>Forfait : {{ svc.teamName()(m.forfeit === 'home' ? m.homeId : m.awayId) }}</span>
+                        <button type="button" class="link" (click)="svc.clearForfeit(m.id)">Annuler le forfait</button>
+                      } @else {
+                        <button type="button" class="link" (click)="svc.declareForfeit(m.id, 'home')">Forfait {{ svc.teamName()(m.homeId) }}</button>
+                        <button type="button" class="link" (click)="svc.declareForfeit(m.id, 'away')">Forfait {{ svc.teamName()(m.awayId) }}</button>
+                      }
+                    </div>
+                  }
+                  @if (m.sharedPlace) { <p class="muted">Égalité : même place pour les deux équipes.</p> }
+                }
+              </article>
+            }
+          }
+        } @else {
+          @for (p of svc.state()?.pools ?? []; track p.id) {
+            <h3>Poule {{ p.id }} {{ p.complete ? '(terminée)' : '' }}</h3>
+            <table>
+              <thead><tr><th>#</th><th>Équipe</th><th>J</th><th>Pts</th><th>Diff</th><th>Essais</th></tr></thead>
+              <tbody>
+                @for (r of p.standings; track r.teamId) {
+                  <tr>
+                    <td>{{ r.rank }}{{ r.tied ? '*' : '' }}</td>
+                    <td>{{ svc.teamName()(r.teamId) }}</td>
+                    <td>{{ r.played }}</td>
+                    <td>{{ r.points }}</td>
+                    <td>{{ r.triesDiff }}</td>
+                    <td>{{ r.triesFor }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+          <p class="muted">* égalité parfaite : règle de la ligue à appliquer à la main.</p>
+        }
+      </section>
+    }
+  `,
+})
+export class TournamentView {
+  protected readonly svc = inject(TournamentService);
+  protected readonly tab = signal<'matchs' | 'classements'>('matchs');
+
+  protected readonly slots = computed(() => {
+    const by = new Map<number, MatchState[]>();
+    for (const m of this.svc.state()?.matches ?? []) by.set(m.slot, [...(by.get(m.slot) ?? []), m]);
+    return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([slot, matches]) => ({ slot, matches }));
+  });
+
+  protected time(m: MatchState): string {
+    return formatTime(m.startMinutes);
+  }
+
+  protected label(m: MatchState): string {
+    return STATUS_LABEL[m.status];
+  }
+
+  protected referees(m: MatchState): string {
+    return m.refereeIds.length ? m.refereeIds.map((id) => this.svc.teamName()(id)).join(' ou ') : 'à définir';
+  }
+
+  protected save(m: MatchState, home: string, away: string): void {
+    if (home === '' || away === '') return;
+    void this.svc.enterScore(m.id, Number(home), Number(away));
+  }
+}
+
+export type { Side };
