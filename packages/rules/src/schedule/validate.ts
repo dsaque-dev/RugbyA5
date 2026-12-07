@@ -84,6 +84,16 @@ export function validateProgram(program: Program, timing?: TimingOptions): Issue
     }
   }
 
+  // Avertissement : un arbitre qui vient de jouer fait perdre du temps (équipes désignées directement).
+  for (const m of program.matches) {
+    if (m.referee.kind === 'any') continue;
+    const k = key(m.referee);
+    const justPlayed = (slots.get(m.slot - 1) ?? []).some((x) => key(x.home) === k || key(x.away) === k);
+    if (justPlayed) {
+      issues.push({ severity: 'warning', code: 'REFEREE_JUST_PLAYED', matchId: m.id, message: `${m.id} : l'arbitre ${k} vient de jouer au créneau précédent` });
+    }
+  }
+
   // Phase de poule : chaque paire se rencontre le bon nombre de fois.
   for (const pool of program.pools) {
     const counts = new Map<string, number>();
