@@ -1,0 +1,56 @@
+# Backlog
+
+Réalisé : moteur de règles, formats de la ligue en données, validateur de programme, composition des poules, générateur de la féria à 16, suivi de tournoi (journal d'événements), application Angular hors ligne (création, matchs, scores, classements de poule).
+
+## Ajustements de l'écran (version 1, après les premiers essais)
+
+- [ ] **Classements** : afficher le classement final (places 1 à N) à partir des matchs de classement et des finales, en plus du classement de chaque poule. Pas de récapitulatif des matchs de poule.
+- [ ] **Classements de poule** : option d'ajouter les colonnes du classement Excel de la ligue (victoires, nuls, défaites, bonus offensif et défensif). À confirmer avec le coach.
+- [ ] **Matchs de classement** : indiquer pour quelle place se joue chaque match (« places 3-4 », « finale »), au moins sur les derniers matchs. Se déduit des rangs et des matchs qui suivent dans le programme.
+- [ ] **Couleurs** : s'inspirer du style du site de la ligue Île-de-France (https://ligueidf.ffr.fr/), sans reprendre ses logos ni ses visuels.
+- [ ] **Création de tournoi** : colonne « code club » pour la saisie manuelle de l'admin, enregistrée avec l'équipe (même structure que l'inscription de la version 2).
+
+## Version 2 : comptes, inscriptions et publication
+
+- [ ] **Inscription d'une équipe par son responsable** : nom de l'équipe, club, **code club**, catégorie ; heure d'inscription enregistrée côté serveur et non modifiable (critère en cas de trop d'équipes, liste d'attente). Clôture le lundi avant 9 h pour un open, le mardi pour une féria (horaires réglables par l'admin).
+- [ ] **Sélection des équipes par l'admin** : liste des équipes inscrites ou déjà connues avec cases à cocher ; cocher une équipe remplit les colonnes du tournoi (nom, club, code club, catégorie, rang régional). Correction et ajout manuels toujours possibles.
+- [ ] **Base d'équipes et de clubs** alimentée par les inscriptions et par l'historique des tournois.
+- [ ] Rôles : admin, club organisateur, table de marque, responsable d'équipe, public.
+- [ ] Page publique : planning, scores en direct, classements.
+- [ ] Synchronisation du journal d'événements avec le serveur au retour du réseau.
+- [ ] Deuxième site pour le mixte +35 en cas de trop d'équipes.
+
+## Plus tard
+
+- [ ] Signatures des arbitres et des capitaines sur chaque match.
+- [ ] Feuilles de match dématérialisées par équipe (remplies le jour du tournoi, vérifiées par le club organisateur). Le numéro de licence (13 chiffres) donne le sexe pour les licenciés.
+- [ ] Un téléphone par terrain (T1 et T2) avec synchronisation.
+- [ ] Exports pour la ligue (format à définir avec elle).
+- [ ] Classement régional (bouclier).
+- [ ] Changement de catégorie en féria par le club organisateur (équipe sans les deux joueuses requises).
+
+## Questions pour la ligue
+
+Règles
+- Grille féria : l'équipe de la catégorie au niveau le plus élevé reçoit-elle bien l'écart en essais ? Masculin +35 et mixte +35 sont-ils les niveaux 1 et 3 ?
+- Existe-t-il un classement par catégorie en féria, en plus du classement général ?
+- Égalité parfaite dans une poule (points, différence d'essais, essais marqués) : quelle règle ?
+- Forfait : les essais déjà marqués dans la journée comptent-ils ?
+- Combien de joueuses faut-il pour jouer en mixte, et jusqu'à quand peut-on changer de catégorie ?
+- Règles du nombre d'arbitrages par équipe (le modèle 3 équipes indique x1 alors que le décompte donne 2).
+
+Formats
+- Féria à 10 équipes (2 poules de 5 puis matchs de classement ?) et autres nombres d'équipes acceptés en féria (11, 13 à 15). Le 9 est exclu.
+- Féria à 16 : répartition des équipes dans les poules, ordre des niveaux, arbitres (programme actuel proposé par l'application).
+- Open à 3 équipes (ordre des 6 matchs), 7 équipes sur 2 terrains (matchs de classement), arbitres des matchs de classement à 8, 9 et 10 équipes, matchs de classement à 10 équipes.
+
+Inscriptions et données
+- Jour et heure de clôture des inscriptions en féria ; autres critères que l'heure d'inscription.
+- Mixte +35 sur deux sites : répartition des équipes, classements fusionnés ou non.
+- **Code club** : source officielle et liste des clubs avec leurs codes.
+- Feuille de match : limite d'âge des mineurs, durée de conservation des données, validité d'une signature faite à l'écran.
+
+Retour à la ligue
+- Format des résultats et des feuilles de match attendus par la ligue.
+- Calcul du bouclier régional.
+- Résultats réels de tournois passés pour vérifier que l'application retrouve exactement les classements.
