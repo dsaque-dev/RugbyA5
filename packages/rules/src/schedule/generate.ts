@@ -8,40 +8,67 @@ export interface RefereeNeed {
   playing: ReadonlySet<string>;
   /** Équipes qui peuvent arbitrer ce match. */
   candidates: readonly string[];
+  /** Équipes qui viennent de jouer (créneau précédent) : à éviter pour ne pas perdre de temps. */
+  justPlayed?: ReadonlySet<string>;
 }
 
 /**
- * Choisit un arbitre par match : jamais une équipe qui joue dans le créneau, jamais deux fois la même
- * équipe dans un créneau, et le nombre d'arbitrages par équipe le plus bas possible (recherche avec retour arrière).
- * Retourne null si aucune solution n'existe.
+ * Choisit un arbitre par match. Contraintes strictes : jamais une équipe qui joue dans le créneau,
+ * jamais deux fois la même équipe dans un créneau. Préférences, dans cet ordre : le moins possible d'arbitres
+ * qui viennent de jouer (autorisé seulement si c'est impossible autrement), puis le nombre d'arbitrages par équipe
+ * le plus bas possible. Recherche avec retour arrière ; retourne null si aucune solution n'existe.
  */
 export function assignReferees(needs: readonly RefereeNeed[]): string[] | null {
-  const universe = [...new Set(needs.flatMap((n) => n.candidates))];
-  for (let cap = Math.max(1, Math.ceil(needs.length / Math.max(1, universe.length))); cap <= needs.length; cap++) {
-    const counts = new Map<string, number>();
-    const usedInSlot = new Map<number, Set<string>>();
-    const result: string[] = new Array(needs.length);
-    const solve = (i: number): boolean => {
-      if (i === needs.length) return true;
-      const need = needs[i]!;
-      const used = usedInSlot.get(need.slot) ?? new Set<string>();
-      const options = need.candidates
-        .filter((c) => !need.playing.has(c) && !used.has(c) && (counts.get(c) ?? 0) < cap)
-        .sort((a, b) => (counts.get(a) ?? 0) - (counts.get(b) ?? 0));
-      for (const c of options) {
-        counts.set(c, (counts.get(c) ?? 0) + 1);
-        used.add(c);
-        usedInSlot.set(need.slot, used);
-        result[i] = c;
-        if (solve(i + 1)) return true;
-        counts.set(c, counts.get(c)! - 1);
-        used.delete(c);
-      }
-      return false;
-    };
-    if (solve(0)) return result;
+  // 1. Meilleure solution sans limite de charge : fixe le nombre d'arbitres fatigués à ne pas dépasser.
+  const free = search(needs, needs.length, needs.length);
+  if (!free) return null;
+  const budget = countTired(needs, free);
+  // 2. Charge par équipe la plus basse possible sans dépasser ce nombre d'arbitres fatigués.
+  const universe = new Set(needs.flatMap((n) => n.candidates)).size;
+  for (let cap = Math.max(1, Math.ceil(needs.length / Math.max(1, universe))); cap < needs.length; cap++) {
+    const solution = search(needs, cap, budget);
+    if (solution) return solution;
   }
-  return null;
+  return free;
+}
+
+function countTired(needs: readonly RefereeNeed[], referees: readonly string[]): number {
+  return needs.filter((n, i) => n.justPlayed?.has(referees[i]!) ?? false).length;
+}
+
+const NODE_LIMIT = 200_000;
+
+function search(needs: readonly RefereeNeed[], cap: number, tiredBudget: number): string[] | null {
+  const counts = new Map<string, number>();
+  const usedInSlot = new Map<number, Set<string>>();
+  const result: string[] = new Array(needs.length);
+  let tired = 0;
+  let nodes = 0;
+  const solve = (i: number): boolean => {
+    if (i === needs.length) return true;
+    if (++nodes > NODE_LIMIT) return false;
+    const need = needs[i]!;
+    const used = usedInSlot.get(need.slot) ?? new Set<string>();
+    const isTired = (c: string) => need.justPlayed?.has(c) ?? false;
+    const options = need.candidates
+      .filter((c) => !need.playing.has(c) && !used.has(c) && (counts.get(c) ?? 0) < cap)
+      .sort((a, b) => Number(isTired(a)) - Number(isTired(b)) || (counts.get(a) ?? 0) - (counts.get(b) ?? 0));
+    for (const c of options) {
+      const t = isTired(c) ? 1 : 0;
+      if (tired + t > tiredBudget) continue;
+      tired += t;
+      counts.set(c, (counts.get(c) ?? 0) + 1);
+      used.add(c);
+      usedInSlot.set(need.slot, used);
+      result[i] = c;
+      if (solve(i + 1)) return true;
+      tired -= t;
+      counts.set(c, counts.get(c)! - 1);
+      used.delete(c);
+    }
+    return false;
+  };
+  return solve(0) ? result : null;
 }
 
 /** Ordre des matchs d'une poule de 4 jouée sur un terrain, comme dans le programme de la ligue. */
@@ -61,6 +88,7 @@ export function generateFeria16(): Program {
   const poolRows: { slot: number; field: number; home: string; away: string }[] = [];
   POOL4_ORDER.forEach(([i, j], slot) => {
     const playing = new Set<string>();
+    const previous = new Set<string>(slot === 0 ? [] : POOL4_ORDER[slot - 1]!.flatMap((n) => pools.map((p) => pos(p, n))));
     pools.forEach((pool, f) => {
       playing.add(pos(pool, i));
       playing.add(pos(pool, j));
@@ -69,7 +97,7 @@ export function generateFeria16(): Program {
     // Un arbitre issu d'une autre poule, de préférence ; sinon libre.
     pools.forEach((pool) => {
       const others = pools.filter((p) => p !== pool).flatMap((p) => [1, 2, 3, 4].map((n) => pos(p, n)));
-      poolNeeds.push({ slot, playing, candidates: others });
+      poolNeeds.push({ slot, playing, candidates: others, justPlayed: previous });
     });
   });
   const poolReferees = assignReferees(poolNeeds);
@@ -108,6 +136,7 @@ export function generateFeria16(): Program {
       slot: r.slot,
       playing: new Set(rows.filter((x) => x.slot === r.slot).flatMap((x) => [x.home, x.away])),
       candidates: free.flatMap((k) => pools.map((p) => rankRef(k, p))),
+      justPlayed: new Set(rows.filter((x) => x.slot === r.slot - 1).flatMap((x) => [x.home, x.away])),
     };
   });
   const referees = assignReferees(needs);

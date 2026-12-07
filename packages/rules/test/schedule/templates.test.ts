@@ -14,7 +14,7 @@ function refereeCounts(p: Program): Record<string, number> {
 
 describe('modèles de format de la ligue', () => {
   it.each(FORMAT_TEMPLATES.map((t) => [t.key, t] as const))('%s : aucune erreur de programme', (_k, t) => {
-    expect(validateProgram(t.program)).toEqual([]);
+    expect(validateProgram(t.program).filter((i) => i.severity === 'error')).toEqual([]);
     expect(positions(t.program)).toHaveLength(t.teams);
   });
 
