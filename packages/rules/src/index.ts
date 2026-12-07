@@ -11,3 +11,4 @@ export { FORMAT_TEMPLATES, findTemplate } from './schedule/templates.js';
 export { validateProgram, maxMatchesPerTeam, slotCount } from './schedule/validate.js';
 export { recommendHalfMinutes, slotStartMinutes, HALF_MINUTES_CANDIDATES } from './schedule/duration.js';
 export { composePools, clubConflicts, seedOrder, seededRandom, type SeedTeam, type Random } from './schedule/pools.js';
+export { assignReferees, generateFeria16, type RefereeNeed } from './schedule/generate.js';
