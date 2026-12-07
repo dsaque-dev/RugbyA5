@@ -10,3 +10,4 @@ export { buildProgram, positions, resolveTeam, checkAssignment, type RawMatch } 
 export { FORMAT_TEMPLATES, findTemplate } from './schedule/templates.js';
 export { validateProgram, maxMatchesPerTeam, slotCount } from './schedule/validate.js';
 export { recommendHalfMinutes, slotStartMinutes, HALF_MINUTES_CANDIDATES } from './schedule/duration.js';
+export { composePools, seedOrder, seededRandom, type SeedTeam, type Random } from './schedule/pools.js';
