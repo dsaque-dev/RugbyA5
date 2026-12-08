@@ -28,6 +28,8 @@ let tournamentId: string;
 let publicTournamentId: string;
 let clubId: string;
 let seasonId: string;
+let openDateId: string; // D3 : week-end du 12-13 décembre 2026
+let feriaDateId: string; // F2
 let teamId: string;
 
 /** Exécute une requête avec l'identité d'un utilisateur (null = visiteur anonyme). */
@@ -56,17 +58,23 @@ beforeEach(async () => {
       "insert into public.seasons (label, starts_on, ends_on, hosting_offers_close_on) values ('2026/2027', '2026-09-01', '2027-06-30', current_date + 30) returning id",
     )
   ).rows[0]!.id;
+  openDateId = (
+    await db.query<{ id: string }>("insert into public.season_dates (season_id, kind, round_number, weekend_start) values ($1, 'open', 3, '2026-12-12') returning id", [seasonId])
+  ).rows[0]!.id;
+  feriaDateId = (
+    await db.query<{ id: string }>("insert into public.season_dates (season_id, kind, round_number, weekend_start) values ($1, 'feria', 2, '2026-12-12') returning id", [seasonId])
+  ).rows[0]!.id;
   tournamentId = (
     await db.query<{ id: string }>(
-      `insert into public.tournaments (season_id, kind, category, round_number, name, date, format_key, max_teams, registration_opens_at, registration_closes_at)
-       values ($1, 'open', 'OPEN_M', 3, 'Privé', '2026-12-13', 'open-8-1t', 8, now() - interval '1 day', now() + interval '1 day') returning id`,
-      [seasonId],
+      `insert into public.tournaments (season_date_id, category, name, date, half_day, format_key, max_teams, registration_opens_at, registration_closes_at)
+       values ($1, 'OPEN_M', 'Privé', '2026-12-13', 'morning', 'open-8-1t', 8, now() - interval '1 day', now() + interval '1 day') returning id`,
+      [openDateId],
     )
   ).rows[0]!.id;
   publicTournamentId = (
     await db.query<{ id: string }>(
-      "insert into public.tournaments (season_id, kind, category, round_number, name, date, format_key, max_teams, published) values ($1, 'open', 'MIXTE', 3, 'Public', '2026-12-13', 'open-4', 4, true) returning id",
-      [seasonId],
+      "insert into public.tournaments (season_date_id, category, name, date, half_day, format_key, max_teams, published) values ($1, 'MIXTE', 'Public', '2026-12-13', 'afternoon', 'open-4', 4, true) returning id",
+      [openDateId],
     )
   ).rows[0]!.id;
   await db.query("insert into public.user_roles (user_id, role) values ($1, 'admin')", [ADMIN]);
@@ -183,14 +191,14 @@ describe('organisateur et table de marque', () => {
   it('l\'organisateur modifie son tournoi, pas celui des autres', async () => {
     expect(await as(ORGA, "update public.tournaments set published = true where id = $1 returning id", [tournamentId])).toHaveLength(1);
     expect(await as(ORGA, "update public.tournaments set name = 'x' where id = $1 returning id", [publicTournamentId])).toHaveLength(0);
-    await rejected(ORGA, "insert into public.tournaments (season_id, kind, category, round_number, name, date, format_key, max_teams) values ($1, 'open', 'OPEN_M', 3, 'x', '2026-12-13', 'open-4', 4)", [seasonId]);
+    await rejected(ORGA, "insert into public.tournaments (season_date_id, category, name, date, half_day, format_key, max_teams) values ($1, 'OPEN_M', 'x', '2026-12-13', 'morning', 'open-4', 4)", [openDateId]);
   });
 });
 
 describe('administrateur', () => {
   it('gère clubs, saisons, tournois, rôles et classement régional', async () => {
     await as(ADMIN, "insert into public.clubs (code, name) values ('C999', 'Nouveau')");
-    await as(ADMIN, "insert into public.tournaments (season_id, kind, round_number, name, date, format_key, max_teams) values ($1, 'feria', 2, 'Féria', '2026-12-20', 'feria-12', 12)", [seasonId]);
+    await as(ADMIN, "insert into public.tournaments (season_date_id, name, date, half_day, format_key, max_teams) values ($1, 'Féria', '2026-12-12', 'morning', 'feria-12', 12)", [feriaDateId]);
     await as(ADMIN, "insert into public.regional_rankings (season_id, category, team_id, rank, points) values ($1, 'MIXTE', $2, 3, 12)", [seasonId, teamId]);
     await as(ADMIN, "insert into public.user_roles (user_id, role, tournament_id) values ($1, 'scorer', $2)", [OTHER, tournamentId]);
     expect(await as(ADMIN, 'select * from public.teams')).toHaveLength(1);
@@ -208,7 +216,7 @@ describe('administrateur', () => {
 
 describe('saisons, classement régional et candidatures', () => {
   const CLUB_REP = '00000000-0000-0000-0000-000000000006';
-  const offer = "insert into public.hosting_offers (season_id, club_id, proposed_date, category) values ($1, $2, '2026-12-13', 'MIXTE')";
+  const offer = "insert into public.hosting_offers (season_date_id, club_id, category, preferred_half_day) values ($1, $2, 'MIXTE', 'morning')";
 
   beforeEach(async () => {
     await db.query('insert into auth.users (id) values ($1)', [CLUB_REP]);
@@ -223,40 +231,53 @@ describe('saisons, classement régional et candidatures', () => {
     await rejected(MANAGER, "insert into public.seasons (label, starts_on, ends_on) values ('x', '2027-09-01', '2028-06-30')");
   });
 
-  it('un tournoi open a une catégorie, une féria n\'en a pas', async () => {
-    await rejected(ADMIN, "insert into public.tournaments (season_id, kind, round_number, name, date, format_key, max_teams) values ($1, 'open', 3, 'x', '2026-12-20', 'open-4', 4)", [seasonId]);
-    await rejected(ADMIN, "insert into public.tournaments (season_id, kind, category, round_number, name, date, format_key, max_teams) values ($1, 'feria', 'MIXTE', 2, 'x', '2026-12-20', 'feria-12', 12)", [seasonId]);
+  it('un open a une catégorie, une féria n\'en a pas', async () => {
+    await rejected(ADMIN, "insert into public.tournaments (season_date_id, name, date, half_day, format_key, max_teams) values ($1, 'x', '2026-12-12', 'morning', 'open-4', 4)", [openDateId]);
+    await rejected(ADMIN, "insert into public.tournaments (season_date_id, category, name, date, half_day, format_key, max_teams) values ($1, 'MIXTE', 'x', '2026-12-12', 'morning', 'feria-12', 12)", [feriaDateId]);
+  });
+
+  it('le tournoi a lieu le week-end de sa date, sur une demi-journée ; elle peut changer', async () => {
+    const t = "insert into public.tournaments (season_date_id, category, name, date, half_day, format_key, max_teams) values ($1, 'OPEN_F', 'D3', $2, $3, 'open-4', 4)";
+    await rejected(ADMIN, t, [openDateId, '2026-12-19', 'morning']);
+    await rejected(ADMIN, t, [openDateId, '2026-12-12', 'evening']);
+    await as(ADMIN, t, [openDateId, '2026-12-12', 'morning']);
+    await as(ADMIN, "update public.tournaments set date = '2026-12-13', half_day = 'afternoon' where name = 'D3'");
+    await rejected(ADMIN, "update public.tournaments set date = '2026-12-20' where name = 'D3'");
+  });
+
+  it('un numéro de date n\'existe qu\'une fois par saison et par type ; la finale est unique ; le week-end commence un samedi', async () => {
+    await rejected(ADMIN, "insert into public.season_dates (season_id, kind, round_number, weekend_start) values ($1, 'open', 3, '2027-01-09')", [seasonId]);
+    await rejected(ADMIN, "insert into public.season_dates (season_id, kind, round_number, weekend_start) values ($1, 'open', 4, '2027-01-10')", [seasonId]);
+    await rejected(ADMIN, "insert into public.season_dates (season_id, kind, round_number, weekend_start) values ($1, 'final', 2, '2027-06-12')", [seasonId]);
+    expect(await as(null, 'select * from public.season_dates')).toHaveLength(2);
+    await rejected(MANAGER, "insert into public.season_dates (season_id, kind, round_number, weekend_start) values ($1, 'open', 4, '2027-01-09')", [seasonId]);
+  });
+
+  it('finale régionale : un tournoi par catégorie sur le même week-end, au même lieu', async () => {
+    const finalId = (await db.query<{ id: string }>("insert into public.season_dates (season_id, kind, round_number, weekend_start) values ($1, 'final', 1, '2027-06-12') returning id", [seasonId])).rows[0]!.id;
+    const t = "insert into public.tournaments (season_date_id, category, name, date, half_day, format_key, max_teams, host_club_id) values ($1, $2, 'Finale', '2027-06-12', 'morning', 'open-8-1t', 8, $3)";
+    for (const c of ['OPEN_M', 'P35', 'MIXTE', 'M35', 'OPEN_F']) await as(ADMIN, t, [finalId, c, clubId]);
+    expect(await db.query('select * from public.tournaments where season_date_id = $1', [finalId]).then((r) => r.rows)).toHaveLength(5);
   });
 
   it('un représentant de club propose d\'accueillir un tournoi avant la date limite', async () => {
-    await as(CLUB_REP, offer, [seasonId, clubId]);
+    await as(CLUB_REP, offer, [openDateId, clubId]);
     expect(await as(CLUB_REP, 'select * from public.hosting_offers')).toHaveLength(1);
     expect(await as(OTHER, 'select * from public.hosting_offers').catch(() => [])).toHaveLength(0);
   });
 
   it('pas de candidature après la date limite, pour un autre club, ni sans être représentant', async () => {
     await db.query("update public.seasons set hosting_offers_close_on = current_date - 1");
-    await rejected(CLUB_REP, offer, [seasonId, clubId]);
+    await rejected(CLUB_REP, offer, [openDateId, clubId]);
     await db.query("update public.seasons set hosting_offers_close_on = current_date + 5");
     const otherClub = (await db.query<{ id: string }>("insert into public.clubs (code, name) values ('C456', 'Autre') returning id")).rows[0]!.id;
-    await rejected(CLUB_REP, offer, [seasonId, otherClub]);
-    await rejected(OTHER, offer, [seasonId, clubId]);
+    await rejected(CLUB_REP, offer, [openDateId, otherClub]);
+    await rejected(OTHER, offer, [openDateId, clubId]);
   });
 
   it('le représentant ne peut pas accepter sa propre candidature ; l\'administrateur oui', async () => {
-    await as(CLUB_REP, offer, [seasonId, clubId]);
+    await as(CLUB_REP, offer, [openDateId, clubId]);
     expect(await as(CLUB_REP, "update public.hosting_offers set status = 'accepted' returning id")).toHaveLength(0);
     expect(await as(ADMIN, "update public.hosting_offers set status = 'accepted' returning id")).toHaveLength(1);
-  });
-
-  it('une saison a 10 dates d\'open et 6 de féria par défaut, réglables ; un tournoi ne dépasse pas ce nombre', async () => {
-    const t = "insert into public.tournaments (season_id, kind, category, round_number, name, date, format_key, max_teams) values ($1, 'open', 'OPEN_F', $2, 'D', '2027-05-01', 'open-4', 4)";
-    await as(ADMIN, t, [seasonId, 10]);
-    await rejected(ADMIN, t, [seasonId, 11]);
-    await as(ADMIN, 'update public.seasons set open_dates = 12 where id = $1', [seasonId]);
-    await as(ADMIN, t, [seasonId, 12]);
-    const feria = "insert into public.tournaments (season_id, kind, round_number, name, date, format_key, max_teams) values ($1, 'feria', $2, 'F', '2027-05-01', 'feria-12', 12)";
-    await as(ADMIN, feria, [seasonId, 6]);
-    await rejected(ADMIN, feria, [seasonId, 7]);
   });
 });

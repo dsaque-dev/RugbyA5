@@ -41,25 +41,38 @@ create table public.seasons (
   ends_on date not null check (ends_on > starts_on),
   /** Date limite des candidatures des clubs pour accueillir un tournoi (fin septembre). */
   hosting_offers_close_on date,
-  /** Nombre de dates d'open et de féria de la saison (D1 à D10, F1 à F6 en 2026/2027). */
-  open_dates int not null default 10 check (open_dates >= 0),
-  feria_dates int not null default 6 check (feria_dates >= 0),
   created_at timestamptz not null default now()
 );
 
 -- ---------------------------------------------------------------------------
--- Tournois
+-- Calendrier : une date de la saison = un week-end réservé à la construction de la saison
+-- (D1 à D10 pour les opens, F1 à F6 pour les férias, et la finale régionale, en 2026/2027)
+-- ---------------------------------------------------------------------------
+create table public.season_dates (
+  id uuid primary key default gen_random_uuid(),
+  season_id uuid not null references public.seasons (id) on delete cascade,
+  /** open, féria, ou finale régionale (toutes les catégories sur le même lieu). */
+  kind text not null check (kind in ('open', 'feria', 'final')),
+  round_number int not null check (round_number > 0),
+  /** Samedi du week-end. */
+  weekend_start date not null check (extract(isodow from weekend_start) = 6),
+  created_at timestamptz not null default now(),
+  unique (season_id, kind, round_number),
+  check (kind <> 'final' or round_number = 1)
+);
+
+-- ---------------------------------------------------------------------------
+-- Tournois : créés à l'attribution d'une date à un club, avec la demi-journée choisie (modifiable)
 -- ---------------------------------------------------------------------------
 create table public.tournaments (
   id uuid primary key default gen_random_uuid(),
-  season_id uuid not null references public.seasons (id),
-  /** open : une catégorie par tournoi ; feria : toutes les catégories ensemble. */
-  kind text not null check (kind in ('open', 'feria')),
+  season_date_id uuid not null references public.season_dates (id),
+  /** Open et finale : une catégorie par tournoi ; féria : toutes les catégories ensemble (vide). */
   category text check (category in ('OPEN_M', 'P35', 'MIXTE', 'M35', 'OPEN_F')),
-  /** Numéro de la date dans la saison (D3 = 3), pour son type (open ou féria). */
-  round_number int not null check (round_number > 0),
   name text not null,
+  /** Jour (samedi ou dimanche du week-end de la date) et demi-journée. */
   date date not null,
+  half_day text not null check (half_day in ('morning', 'afternoon')),
   format_key text not null,
   host_club_id uuid references public.clubs (id),
   max_teams int not null check (max_teams between 3 and 16),
@@ -74,24 +87,28 @@ create table public.tournaments (
   published boolean not null default false,
   created_by uuid default auth.uid() references public.profiles (id),
   created_at timestamptz not null default now(),
-  check (registration_closes_at is null or registration_opens_at is null or registration_closes_at > registration_opens_at),
-  check ((kind = 'open') = (category is not null))
+  check (registration_closes_at is null or registration_opens_at is null or registration_closes_at > registration_opens_at)
 );
 
 create function public.tournaments_guard() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
-  max_round int;
+  d public.season_dates;
 begin
-  select case when new.kind = 'open' then open_dates else feria_dates end into max_round
-  from public.seasons where id = new.season_id;
-  if new.round_number > max_round then
-    raise exception 'La saison n''a que % dates de ce type', max_round;
+  select * into d from public.season_dates where id = new.season_date_id;
+  if d.kind = 'feria' and new.category is not null then
+    raise exception 'Une féria réunit toutes les catégories : pas de catégorie';
+  end if;
+  if d.kind <> 'feria' and new.category is null then
+    raise exception 'Un open ou une finale a une catégorie';
+  end if;
+  if new.date not between d.weekend_start and d.weekend_start + 1 then
+    raise exception 'Le tournoi doit avoir lieu le week-end de sa date (% ou le lendemain)', d.weekend_start;
   end if;
   return new;
 end $$;
 
-create trigger tournaments_guard before insert or update of season_id, kind, round_number on public.tournaments
+create trigger tournaments_guard before insert or update of season_date_id, category, date on public.tournaments
   for each row execute function public.tournaments_guard();
 
 -- ---------------------------------------------------------------------------
@@ -177,12 +194,12 @@ $$;
 
 create table public.hosting_offers (
   id uuid primary key default gen_random_uuid(),
-  season_id uuid not null references public.seasons (id) on delete cascade,
+  season_date_id uuid not null references public.season_dates (id) on delete cascade,
   club_id uuid not null references public.clubs (id) on delete cascade,
-  proposed_date date not null,
-  /** Catégorie souhaitée, ou féria si vide. */
+  /** Catégorie proposée (open et finale) ; vide pour une féria. */
   category text check (category in ('OPEN_M', 'P35', 'MIXTE', 'M35', 'OPEN_F')),
-  kind text not null default 'open' check (kind in ('open', 'feria')),
+  /** Demi-journée souhaitée : l'administrateur la fixe à l'attribution. */
+  preferred_half_day text check (preferred_half_day in ('morning', 'afternoon')),
   note text not null default '',
   status text not null default 'proposed' check (status in ('proposed', 'accepted', 'declined')),
   proposed_by uuid not null default auth.uid() references public.profiles (id),
@@ -190,11 +207,11 @@ create table public.hosting_offers (
 );
 
 /** Les candidatures sont ouvertes jusqu'à la date limite de la saison (fin septembre). */
-create function public.hosting_offers_open(s uuid) returns boolean
+create function public.hosting_offers_open(season_date uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (
-    select 1 from public.seasons
-    where id = s and hosting_offers_close_on is not null and hosting_offers_close_on >= current_date
+    select 1 from public.season_dates d join public.seasons s on s.id = d.season_id
+    where d.id = season_date and s.hosting_offers_close_on is not null and s.hosting_offers_close_on >= current_date
   )
 $$;
 
@@ -273,6 +290,7 @@ create index tournament_events_by_tournament on public.tournament_events (tourna
 alter table public.profiles enable row level security;
 alter table public.clubs enable row level security;
 alter table public.seasons enable row level security;
+alter table public.season_dates enable row level security;
 alter table public.regional_rankings enable row level security;
 alter table public.club_members enable row level security;
 alter table public.hosting_offers enable row level security;
@@ -297,6 +315,9 @@ create policy clubs_admin on public.clubs for all to authenticated
 create policy seasons_select on public.seasons for select to anon, authenticated using (true);
 create policy seasons_admin on public.seasons for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
+create policy season_dates_select on public.season_dates for select to anon, authenticated using (true);
+create policy season_dates_admin on public.season_dates for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
 create policy rankings_select on public.regional_rankings for select to anon, authenticated using (true);
 create policy rankings_admin on public.regional_rankings for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
@@ -313,12 +334,12 @@ create policy offers_select on public.hosting_offers for select to authenticated
 create policy offers_insert on public.hosting_offers for insert to authenticated
   with check (
     status = 'proposed' and proposed_by = auth.uid()
-    and public.is_club_member(club_id) and public.hosting_offers_open(season_id)
+    and public.is_club_member(club_id) and public.hosting_offers_open(season_date_id)
   );
 create policy offers_update on public.hosting_offers for update to authenticated
   using (public.is_admin()) with check (public.is_admin());
 create policy offers_delete on public.hosting_offers for delete to authenticated
-  using (public.is_admin() or (public.is_club_member(club_id) and status = 'proposed' and public.hosting_offers_open(season_id)));
+  using (public.is_admin() or (public.is_club_member(club_id) and status = 'proposed' and public.hosting_offers_open(season_date_id)));
 
 -- Tournois : publics une fois publiés ; l'administrateur et l'organisateur voient et modifient les leurs.
 create policy tournaments_select on public.tournaments for select to anon, authenticated
@@ -386,10 +407,10 @@ create policy events_insert on public.tournament_events for insert to authentica
 -- ===========================================================================
 grant usage on schema public to anon, authenticated;
 
-grant select on public.clubs, public.seasons, public.regional_rankings, public.tournaments, public.tournament_events to anon;
+grant select on public.clubs, public.seasons, public.season_dates, public.regional_rankings, public.tournaments, public.tournament_events to anon;
 
 grant select, update on public.profiles to authenticated;
-grant select, insert, update, delete on public.clubs, public.seasons, public.regional_rankings, public.club_members,
+grant select, insert, update, delete on public.clubs, public.seasons, public.season_dates, public.regional_rankings, public.club_members,
   public.hosting_offers, public.tournaments, public.user_roles, public.teams to authenticated;
 grant select, insert, update, delete on public.registrations to authenticated;
 grant select, insert on public.tournament_events to authenticated;
