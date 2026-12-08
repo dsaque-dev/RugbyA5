@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { SeasonForm } from './season-form';
 import { AccountService, TEAM_CATEGORIES } from './account.service';
 
 @Component({
   selector: 'app-account',
+  imports: [SeasonForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section>
@@ -39,6 +41,7 @@ import { AccountService, TEAM_CATEGORIES } from './account.service';
           <label>Code <input [value]="newCode()" (input)="newCode.set(val($event))" /></label>
           <label>Nom <input [value]="newName()" (input)="newName.set(val($event))" /></label>
           <button type="button" class="primary" [disabled]="!newCode() || !newName()" (click)="addClub()">Ajouter le club</button>
+          <app-season-form />
         }
       }
       @if (message()) { <p class="danger">{{ message() }}</p> }

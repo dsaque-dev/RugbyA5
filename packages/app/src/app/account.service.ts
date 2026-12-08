@@ -1,5 +1,6 @@
 import { computed, inject, Injectable, InjectionToken, signal } from '@angular/core';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SeasonDateRow } from './season-calendar';
 import { SUPABASE_KEY, SUPABASE_URL } from './supabase.config';
 
 /** Catégories d'équipe (le +50 mixte n'existe pas encore dans le moteur de règles). */
@@ -16,6 +17,15 @@ export interface Club {
   id: string;
   code: string;
   name: string;
+}
+
+export interface Season {
+  id: string;
+  label: string;
+  starts_on: string;
+  ends_on: string;
+  hosting_offers_close_on: string | null;
+  season_dates: { kind: string; round_number: number; weekend_start: string }[];
 }
 
 export interface Team {
@@ -39,6 +49,7 @@ export class AccountService {
   readonly isAdmin = signal(false);
   readonly teams = signal<Team[]>([]);
   readonly clubs = signal<Club[]>([]);
+  readonly seasons = signal<Season[]>([]);
   readonly signedIn = computed(() => this.email() !== null);
 
   constructor() {
@@ -69,6 +80,8 @@ export class AccountService {
     this.teams.set(
       (teams.data ?? []).map((t) => ({ id: t.id as string, name: t.name as string, category: t.category as string, club: t.clubs as unknown as Club })),
     );
+    const seasons = await this.client.from('seasons').select('id, label, starts_on, ends_on, hosting_offers_close_on, season_dates(kind, round_number, weekend_start)').order('starts_on', { ascending: false });
+    this.seasons.set((seasons.data ?? []) as Season[]);
     const { data } = await this.client.from('user_roles').select('role').eq('role', 'admin').limit(1);
     this.isAdmin.set((data ?? []).length > 0);
   }
@@ -87,6 +100,24 @@ export class AccountService {
   async addClub(code: string, name: string): Promise<string | null> {
     const { error } = await this.client.from('clubs').insert({ code: code.trim(), name: name.trim() });
     if (error) return error.code === '23505' ? 'Ce code club existe déjà.' : error.message;
+    await this.refresh();
+    return null;
+  }
+
+  /** Administrateur : crée une saison et son calendrier. Renvoie un message d'erreur, ou null. */
+  async createSeason(season: { label: string; starts_on: string; ends_on: string; hosting_offers_close_on: string }, dates: SeasonDateRow[]): Promise<string | null> {
+    const created = await this.client
+      .from('seasons')
+      .insert({ ...season, hosting_offers_close_on: season.hosting_offers_close_on || null })
+      .select('id')
+      .single();
+    if (created.error) return created.error.code === '23505' ? 'Cette saison existe déjà.' : created.error.message;
+    const id = (created.data as { id: string }).id;
+    const inserted = await this.client.from('season_dates').insert(dates.map((d) => ({ ...d, season_id: id })));
+    if (inserted.error) {
+      await this.client.from('seasons').delete().eq('id', id);
+      return inserted.error.message;
+    }
     await this.refresh();
     return null;
   }

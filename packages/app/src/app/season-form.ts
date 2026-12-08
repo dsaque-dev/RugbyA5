@@ -1,0 +1,102 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { AccountService } from './account.service';
+import { buildSeasonDates, dateLabel } from './season-calendar';
+
+@Component({
+  selector: 'app-season-form',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <h3>Saisons (administrateur)</h3>
+    @for (s of acc.seasons(); track s.id) {
+      <div class="card static">
+        <strong>{{ s.label }}</strong>
+        <span>{{ s.starts_on }} → {{ s.ends_on }} · candidatures des clubs jusqu'au {{ s.hosting_offers_close_on ?? 'non fixé' }}</span>
+        <span>{{ s.season_dates.length }} dates :
+          @for (d of sorted(s.season_dates); track d.kind + d.round_number) { {{ label(d.kind, d.round_number) }} {{ d.weekend_start }}; }
+        </span>
+      </div>
+    } @empty {
+      <p class="muted">Aucune saison.</p>
+    }
+
+    <h4>Nouvelle saison</h4>
+    <label>Intitulé <input [value]="name()" (input)="name.set(val($event))" placeholder="2027/2028" /></label>
+    <label>Début <input type="date" [value]="starts()" (input)="starts.set(val($event))" /></label>
+    <label>Fin <input type="date" [value]="ends()" (input)="ends.set(val($event))" /></label>
+    <label>Candidatures des clubs jusqu'au <input type="date" [value]="closes()" (input)="closes.set(val($event))" /></label>
+    <label>Nombre de dates d'open <input type="number" min="0" [value]="openCount()" (input)="openCount.set(count($event))" /></label>
+    <label>Nombre de dates de féria <input type="number" min="0" [value]="feriaCount()" (input)="feriaCount.set(count($event))" /></label>
+
+    <p class="muted">Un samedi par date : le week-end réservé. La demi-journée est choisie plus tard, à l'attribution au club.</p>
+    @for (i of openIndexes(); track i) {
+      <label>D{{ i + 1 }} (open) <input type="date" [value]="opens()[i] ?? ''" (input)="setDate('open', i, val($event))" /></label>
+    }
+    @for (i of feriaIndexes(); track i) {
+      <label>F{{ i + 1 }} (féria) <input type="date" [value]="ferias()[i] ?? ''" (input)="setDate('feria', i, val($event))" /></label>
+    }
+    <label>Finale régionale <input type="date" [value]="final()" (input)="final.set(val($event))" /></label>
+
+    @for (e of check().errors; track e) { <p class="danger">{{ e }}</p> }
+    @if (message()) { <p class="danger">{{ message() }}</p> }
+    <button type="button" class="primary" [disabled]="!name() || !starts() || !ends() || check().errors.length > 0" (click)="create()">Créer la saison</button>
+  `,
+})
+export class SeasonForm {
+  protected readonly acc = inject(AccountService);
+  protected readonly name = signal('');
+  protected readonly starts = signal('');
+  protected readonly ends = signal('');
+  protected readonly closes = signal('');
+  protected readonly openCount = signal(10);
+  protected readonly feriaCount = signal(6);
+  protected readonly opens = signal<string[]>([]);
+  protected readonly ferias = signal<string[]>([]);
+  protected readonly final = signal('');
+  protected readonly message = signal('');
+
+  protected readonly openIndexes = computed(() => Array.from({ length: this.openCount() }, (_, i) => i));
+  protected readonly feriaIndexes = computed(() => Array.from({ length: this.feriaCount() }, (_, i) => i));
+  protected readonly check = computed(() =>
+    buildSeasonDates(
+      this.openIndexes().map((i) => this.opens()[i] ?? ''),
+      this.feriaIndexes().map((i) => this.ferias()[i] ?? ''),
+      this.final(),
+    ),
+  );
+
+  protected label = dateLabel;
+
+  protected sorted<T extends { kind: string; round_number: number }>(dates: T[]): T[] {
+    const order: Record<string, number> = { open: 0, feria: 1, final: 2 };
+    return [...dates].sort((a, b) => (order[a.kind] ?? 0) - (order[b.kind] ?? 0) || a.round_number - b.round_number);
+  }
+
+  protected val(e: Event): string {
+    return (e.target as HTMLInputElement).value;
+  }
+
+  protected count(e: Event): number {
+    return Math.max(0, Math.min(30, Math.trunc(+this.val(e)) || 0));
+  }
+
+  protected setDate(kind: 'open' | 'feria', i: number, value: string): void {
+    const list = kind === 'open' ? this.opens : this.ferias;
+    const next = [...list()];
+    next[i] = value;
+    list.set(next);
+  }
+
+  protected async create(): Promise<void> {
+    const err = await this.acc.createSeason(
+      { label: this.name().trim(), starts_on: this.starts(), ends_on: this.ends(), hosting_offers_close_on: this.closes() },
+      this.check().rows,
+    );
+    this.message.set(err ?? '');
+    if (!err) {
+      this.name.set('');
+      this.opens.set([]);
+      this.ferias.set([]);
+      this.final.set('');
+    }
+  }
+}
