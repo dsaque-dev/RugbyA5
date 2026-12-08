@@ -230,7 +230,7 @@ export class CreateTournament {
       club: c.team.club.name,
       clubCode: c.team.club.code,
       category: (c.category === 'M50' ? 'MIXTE' : c.category) as CategoryCode,
-      rank: '',
+      rank: String(this.acc.rankings().find((r) => r.team_id === c.team.id && r.category === c.team.category)?.rank ?? ''),
     }));
     const size = Math.max(this.format().teams, rows.length);
     this.teams.set([...rows, ...this.blank(size - rows.length)]);

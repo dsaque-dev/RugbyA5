@@ -80,6 +80,8 @@ export class AccountService {
   readonly clubs = signal<Club[]>([]);
   readonly seasons = signal<Season[]>([]);
   readonly tournaments = signal<TournamentRow[]>([]);
+  /** Rang régional de la saison en cours, par équipe. */
+  readonly rankings = signal<{ team_id: string; category: string; rank: number }[]>([]);
   readonly registrations = signal<Registration[]>([]);
   readonly signedIn = computed(() => this.email() !== null);
 
@@ -113,6 +115,11 @@ export class AccountService {
     );
     const seasons = await this.client.from('seasons').select('id, label, starts_on, ends_on, hosting_offers_close_on, season_dates(kind, round_number, weekend_start)').order('starts_on', { ascending: false });
     this.seasons.set((seasons.data ?? []) as Season[]);
+    const current = this.seasons()[0]?.id;
+    if (current) {
+      const rankings = await this.client.from('regional_rankings').select('team_id, category, rank').eq('season_id', current);
+      this.rankings.set((rankings.data ?? []) as { team_id: string; category: string; rank: number }[]);
+    }
     const tournaments = await this.client
       .from('tournaments')
       .select('id, name, category, date, half_day, max_teams, registration_opens_at, registration_closes_at, published, season_dates(kind, round_number), clubs(name)')
