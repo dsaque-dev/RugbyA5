@@ -74,14 +74,11 @@ h3.band { background: #4472c4; color: #fff; margin: .6rem 0 .3rem; padding: .25r
 .tabs.cats { flex-wrap: wrap; }
 /* Feuille de programme : un tableau par terrain sur toute la largeur, colonnes de noms plus larges */
 .sheet .two.fields { grid-template-columns: 1fr; }
-.sheet-table.matches { table-layout: fixed; }
-.sheet-table.matches th:nth-child(1), .sheet-table.matches td:nth-child(1) { width: 4rem; white-space: nowrap; }
-.sheet-table.matches th:nth-child(2), .sheet-table.matches td:nth-child(2) { width: 16%; }
-.sheet-table.matches th:nth-child(3), .sheet-table.matches td:nth-child(3) { width: 5rem; white-space: nowrap; }
-.sheet-table.matches th:nth-child(4), .sheet-table.matches td:nth-child(4) { width: 3.2rem; }
-.sheet-table.matches th:nth-child(5), .sheet-table.matches td:nth-child(5),
-.sheet-table.matches th:nth-child(6), .sheet-table.matches td:nth-child(6) { width: 24%; }
-.sheet-table.matches td { overflow-wrap: anywhere; }
+.sheet-table.matches th:nth-child(1), .sheet-table.matches td:nth-child(1),
+.sheet-table.matches th:nth-child(3), .sheet-table.matches td:nth-child(3),
+.sheet-table.matches th:nth-child(4), .sheet-table.matches td:nth-child(4) { white-space: nowrap; width: 1%; }
+.sheet-table.matches th:nth-child(n+5), .sheet-table.matches td:nth-child(n+5) { min-width: 7rem; }
+.sheet-table.matches td { overflow-wrap: normal; word-break: normal; }
 /* Navigation principale */
 header { gap: .5rem; flex-wrap: wrap; }
 header .brand { display: flex; align-items: center; gap: .5rem; border: 0; background: none; color: #fff; font-size: 1.1rem; font-weight: 700; padding: 0; }
