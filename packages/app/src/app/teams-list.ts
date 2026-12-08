@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { AccountService, TEAM_CATEGORIES, type Team } from './account.service';
+import { ConfirmService } from './confirm';
 
 /** Liste d'équipes avec modification ; le changement de club et la suppression sont réservés à l'administrateur. */
 @Component({
@@ -56,6 +57,7 @@ export class TeamsList {
   readonly teams = input.required<Team[]>();
   /** Une modification ou une suppression est lancée : les messages de la page parente deviennent périmés. */
   readonly changed = output<void>();
+  private readonly dialog = inject(ConfirmService);
   protected readonly labels = TEAM_CATEGORIES;
   protected readonly categories = Object.entries(TEAM_CATEGORIES);
   protected readonly editing = signal<string | null>(null);
@@ -86,7 +88,7 @@ export class TeamsList {
 
   protected async remove(t: Team): Promise<void> {
     this.changed.emit();
-    if (!confirm(`Supprimer l'équipe « ${t.name} » (${t.club.name}) ? Ses inscriptions aux tournois seront supprimées aussi.`)) return;
+    if (!(await this.dialog.ask(`Supprimer l'équipe « ${t.name} » (${t.club.name}) ? Ses inscriptions aux tournois seront supprimées aussi.`, 'Supprimer', true))) return;
     this.message.set((await this.acc.deleteTeam(t.id)) ?? '');
   }
 }

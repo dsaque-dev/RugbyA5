@@ -1,4 +1,5 @@
 import type { TeamId } from '../types.js';
+import { formatRef } from './refs.js';
 import type { Assignment, Program } from './types.js';
 
 export interface SeedTeam {
@@ -42,16 +43,38 @@ export function seedOrder(teams: readonly SeedTeam[], random: Random): TeamId[] 
   return [...ranked, ...unranked].map((t) => t.id);
 }
 
-/** Nombre de paires d'équipes du même club réunies dans une même poule. */
-function conflictsOf(pools: readonly (readonly number[])[], clubOf: (seed: number) => string | undefined): number {
-  let n = 0;
+const PAIR_WEIGHT = 1000;
+
+/**
+ * Nombre de conflits de club : paires du même club réunies dans une poule, plus matchs de poule arbitrés
+ * par une équipe du même club que l'une des deux équipes qui jouent.
+ */
+function conflictsOf(program: Program, pools: readonly (readonly number[])[], clubOf: (seed: number) => string | undefined, positional = false): number {
+  let n = refereeConflictCount(program, pools, clubOf, positional);
+  let pairs = 0;
   for (const pool of pools) {
     const count = new Map<string, number>();
     for (const t of pool) {
       const c = clubOf(t);
       if (c !== undefined) count.set(c, (count.get(c) ?? 0) + 1);
     }
-    for (const k of count.values()) n += (k * (k - 1)) / 2;
+    for (const k of count.values()) pairs += (k * (k - 1)) / 2;
+  }
+  // Deux équipes d'un même club dans une poule comptent bien plus qu'un arbitrage du même club.
+  return n + pairs * PAIR_WEIGHT;
+}
+
+/** Matchs de poule dont l'arbitre est du même club que l'une des équipes qui jouent. */
+function refereeConflictCount(program: Program, pools: readonly (readonly number[])[], clubOf: (seed: number) => string | undefined, positional: boolean): number {
+  const seedAt = new Map<string, number>();
+  program.pools.forEach((pool, p) => (positional ? [...pools[p]!] : [...pools[p]!].sort((a, b) => a - b)).forEach((seed, k) => seedAt.set(`${pool.id}.${k + 1}`, seed)));
+  let n = 0;
+  for (const m of program.matches) {
+    if (m.stage !== 'pool' || m.home.kind !== 'pos' || m.away.kind !== 'pos' || m.referee.kind !== 'pos') continue;
+    const ref = seedAt.get(formatRef(m.referee));
+    const club = ref === undefined ? undefined : clubOf(ref);
+    if (club === undefined) continue;
+    if (club === clubOf(seedAt.get(formatRef(m.home))!) || club === clubOf(seedAt.get(formatRef(m.away))!)) n++;
   }
   return n;
 }
@@ -61,6 +84,7 @@ function conflictsOf(pools: readonly (readonly number[])[], clubOf: (seed: numbe
  * en sautant les poules déjà complètes. Sans classement du tout (premier open), le tirage au sort décide.
  * Ensuite, deux équipes d'un même club sont séparées par des échanges entre poules, en échangeant
  * à chaque fois les têtes de série les plus proches, en déplaçant de préférence les moins bien classées. Dans une poule, la meilleure tête de série prend la place 1.
+ * Les matchs de poule ne sont jamais arbitrés par une équipe du même club quand un échange l'évite.
  * Si la séparation est impossible (ex. 3 équipes du même club pour 2 poules), le minimum de conflits est gardé.
  */
 export function composePools(program: Program, teams: readonly SeedTeam[], random: Random): Assignment {
@@ -91,7 +115,7 @@ export function composePools(program: Program, teams: readonly SeedTeam[], rando
   }
 
   // Séparation des clubs : tant qu'un échange réduit les conflits, on prend celui qui bouge le moins les têtes de série.
-  let current = conflictsOf(members, clubOf);
+  let current = conflictsOf(program, members, clubOf);
   while (current > 0) {
     let best: { p: number; a: number; q: number; b: number; cost: number; low: number; conflicts: number } | undefined;
     for (let p = 0; p < n; p++) {
@@ -102,7 +126,7 @@ export function composePools(program: Program, teams: readonly SeedTeam[], rando
             const y = members[q]![b]!;
             members[p]![a] = y;
             members[q]![b] = x;
-            const conflicts = conflictsOf(members, clubOf);
+            const conflicts = conflictsOf(program, members, clubOf);
             members[p]![a] = x;
             members[q]![b] = y;
             const cost = Math.abs(x - y);
@@ -120,9 +144,49 @@ export function composePools(program: Program, teams: readonly SeedTeam[], rando
     current = best.conflicts;
   }
 
+  // Chaque poule est rangée par tête de série : la meilleure prend la place 1.
+  for (const m of members) m.sort((a, b) => a - b);
+
+  // Un arbitre du même club que l'un des joueurs est exclu : si le rangement par tête de série le laisse, on échange des places
+  // (dans une poule ou entre poules), en bougeant le moins possible.
+  let refs = conflictsOf(program, members, clubOf, true);
+  const swaps: { p: number; a: number; q: number; b: number }[] = [];
+  for (let p = 0; p < n; p++) for (let a = 0; a < members[p]!.length; a++) for (let q = p; q < n; q++) for (let b = q === p ? a + 1 : 0; b < members[q]!.length; b++) swaps.push({ p, a, q, b });
+  const apply = (w: { p: number; a: number; q: number; b: number }): number => {
+    const x = members[w.p]![w.a]!;
+    const y = members[w.q]![w.b]!;
+    members[w.p]![w.a] = y;
+    members[w.q]![w.b] = x;
+    return Math.abs(x - y);
+  };
+  // Recherche en profondeur croissante (1 à 3 échanges) de la suite d'échanges qui réduit le plus les conflits.
+  const find = (depth: number, cost: number): { total: number; cost: number; path: typeof swaps } | undefined => {
+    let best: { total: number; cost: number; path: typeof swaps } | undefined;
+    for (const w of swaps) {
+      const c = cost + apply(w);
+      const total = conflictsOf(program, members, clubOf, true);
+      let found: typeof best;
+      if (total < refs) found = { total, cost: c, path: [w] };
+      else if (depth > 1) {
+        const inner = find(depth - 1, c);
+        if (inner) found = { ...inner, path: [w, ...inner.path] };
+      }
+      apply(w);
+      if (found && (!best || found.total < best.total || (found.total === best.total && found.cost < best.cost))) best = found;
+    }
+    return best;
+  };
+  while (refs % PAIR_WEIGHT > 0) {
+    let step: ReturnType<typeof find>;
+    for (let depth = 1; depth <= 3 && !step; depth++) step = find(depth, 0);
+    if (!step) break;
+    for (const w of step.path) apply(w);
+    refs = step.total;
+  }
+
   const result: Record<string, TeamId> = {};
   program.pools.forEach((pool, p) => {
-    [...members[p]!].sort((a, b) => a - b).forEach((seed, k) => {
+    members[p]!.forEach((seed, k) => {
       result[`${pool.id}.${k + 1}`] = order[seed]!;
     });
   });
@@ -141,6 +205,19 @@ export function clubConflicts(program: Program, assignment: Assignment, teams: r
         if (ca !== undefined && ca === club.get(ids[b]!)) out.push([ids[a]!, ids[b]!]);
       }
     }
+  }
+  return out;
+}
+
+/** Matchs de poule arbitrés par une équipe du même club que l'une des deux équipes qui jouent. */
+export function refereeClubConflicts(program: Program, assignment: Assignment, teams: readonly SeedTeam[]): { matchId: string; referee: TeamId }[] {
+  const club = new Map(teams.map((t) => [t.id, t.club]));
+  const out: { matchId: string; referee: TeamId }[] = [];
+  for (const m of program.matches) {
+    if (m.stage !== 'pool' || m.home.kind !== 'pos' || m.away.kind !== 'pos' || m.referee.kind !== 'pos') continue;
+    const [h, a, r] = [m.home, m.away, m.referee].map((x) => assignment[formatRef(x)]);
+    const c = r === undefined ? undefined : club.get(r);
+    if (c !== undefined && (c === club.get(h!) || c === club.get(a!))) out.push({ matchId: m.id, referee: r! });
   }
   return out;
 }

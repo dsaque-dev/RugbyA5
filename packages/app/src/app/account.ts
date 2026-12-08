@@ -6,6 +6,7 @@ import { RegistrationsTab } from './registrations-tab';
 import { TournamentsAdmin } from './tournaments-admin';
 import { TeamsList } from './teams-list';
 import { SeasonForm } from './season-form';
+import { ConfirmService } from './confirm';
 import { AccountService, TEAM_CATEGORIES, type Club } from './account.service';
 
 type Tab = 'equipes' | 'inscriptions' | 'feuilles' | 'candidatures' | 'attribution' | 'tournois' | 'toutes' | 'clubs' | 'saisons';
@@ -144,6 +145,7 @@ type Tab = 'equipes' | 'inscriptions' | 'feuilles' | 'candidatures' | 'attributi
 })
 export class Account {
   protected readonly acc = inject(AccountService);
+  private readonly dialog = inject(ConfirmService);
   protected readonly labels = TEAM_CATEGORIES;
   protected readonly categories = Object.entries(TEAM_CATEGORIES);
   protected readonly tab = signal<Tab>('equipes');
@@ -210,7 +212,7 @@ export class Account {
   }
 
   protected async removeClub(c: Club): Promise<void> {
-    if (!confirm(`Supprimer le club « ${c.name} » ?`)) return;
+    if (!(await this.dialog.ask(`Supprimer le club « ${c.name} » ?`, 'Supprimer', true))) return;
     this.message.set((await this.acc.deleteClub(c.id)) ?? '');
   }
 
