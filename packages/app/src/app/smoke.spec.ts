@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { IDBFactory } from 'fake-indexeddb';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { SUPABASE_CLIENT } from './account.service';
 import { App } from './app';
 
@@ -21,6 +22,10 @@ const client = {
 };
 
 describe('démarrage', () => {
+  beforeEach(() => {
+    (globalThis as { indexedDB: unknown }).indexedDB = new IDBFactory();
+  });
+
   it("l'application s'affiche sans erreur (accueil, tournois, classement, connexion)", async () => {
     TestBed.configureTestingModule({ providers: [{ provide: SUPABASE_CLIENT, useValue: client }] });
     const f = TestBed.createComponent(App);
