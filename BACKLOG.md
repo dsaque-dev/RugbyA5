@@ -24,6 +24,11 @@ Réalisé : moteur de règles, formats de la ligue en données, validateur de pr
 - [x] Synchronisation du journal avec le serveur (envoi et réception, sans doublon) pour les tournois liés au calendrier ; reste hors ligne tant qu'on n'est pas connecté.
 - [ ] Deuxième site pour le mixte +35 en cas de trop d'équipes.
 
+## Avant la mise en service
+
+- [ ] **SMTP personnalisé dans Supabase** (Authentication › Emails › Set up SMTP). Sans lui, seuls les membres de l'équipe Supabase reçoivent les e-mails de connexion, le débit est très limité et les modèles ne sont pas modifiables. Étapes : service d'envoi (Resend ou Brevo, avec un domaine à valider), saisir hôte, port, utilisateur et mot de passe dans Supabase (jamais dans le dépôt ni dans un chat), puis modifier les modèles « Magic link or OTP » et « Confirm signup » avec le lien et `{{ .Token }}` (code à 6 chiffres, déjà géré par l'appli). Voir `supabase/README.md`.
+- [ ] Bouton « Relier à la ligue » pour un tournoi local qui correspond à un tournoi du calendrier (garde scores et signatures) : proposé, à confirmer.
+
 ## Plus tard
 
 - [x] Signatures dessinées au doigt : responsable sur la feuille d'équipe, capitaine de chaque équipe et arbitre sur chaque match.
