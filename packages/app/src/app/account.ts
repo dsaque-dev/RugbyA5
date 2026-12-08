@@ -19,11 +19,11 @@ import { AccountService, TEAM_CATEGORIES } from './account.service';
           <button type="button" class="link" (click)="acc.signOut()">Se déconnecter</button></p>
 
         <nav class="tabs">
-          <button type="button" [class.active]="tab() === 'equipes'" (click)="tab.set('equipes')">Mes équipes</button>
+          <button type="button" [class.active]="tab() === 'equipes'" (click)="go('equipes')\">Mes équipes</button>
           @if (acc.isAdmin()) {
-            <button type="button" [class.active]="tab() === 'toutes'" (click)="tab.set('toutes')">Toutes les équipes</button>
-            <button type="button" [class.active]="tab() === 'clubs'" (click)="tab.set('clubs')">Clubs</button>
-            <button type="button" [class.active]="tab() === 'saisons'" (click)="tab.set('saisons')">Saisons</button>
+            <button type="button" [class.active]="tab() === 'toutes'" (click)="go('toutes')\">Toutes les équipes</button>
+            <button type="button" [class.active]="tab() === 'clubs'" (click)="go('clubs')\">Clubs</button>
+            <button type="button" [class.active]="tab() === 'saisons'" (click)="go('saisons')\">Saisons</button>
           }
         </nav>
 
@@ -89,6 +89,11 @@ export class Account {
   protected readonly category = signal('OPEN_M');
   protected readonly newCode = signal('');
   protected readonly newName = signal('');
+
+  protected go(tab: 'equipes' | 'toutes' | 'clubs' | 'saisons'): void {
+    this.tab.set(tab);
+    this.message.set('');
+  }
 
   protected teamCount(clubId: string): number {
     return this.acc.teams().filter((t) => t.club.id === clubId).length;
