@@ -41,6 +41,7 @@ export interface TournamentRow {
   category: string | null;
   date: string;
   half_day: 'morning' | 'afternoon';
+  venue: string | null;
   max_teams: number;
   registration_opens_at: string | null;
   registration_closes_at: string | null;
@@ -77,6 +78,7 @@ export interface PublicTournamentRow {
   date: string;
   half_day: 'morning' | 'afternoon';
   live: string | null;
+  venue: string | null;
   season_dates: { kind: string; round_number: number };
   clubs: { name: string } | null;
 }
@@ -227,7 +229,7 @@ export class AccountService {
   async loadPublicTournaments(): Promise<void> {
     const { data } = await this.client
       .from('tournaments')
-      .select('id, name, category, date, half_day, live:setup->>formatKey, season_dates(kind, round_number), clubs(name)')
+      .select('id, name, category, date, half_day, venue, live:setup->>formatKey, season_dates(kind, round_number), clubs(name)')
       .eq('published', true)
       .order('date');
     this.publicTournaments.set((data ?? []) as unknown as PublicTournamentRow[]);
@@ -246,7 +248,7 @@ export class AccountService {
     this.seasons.set((seasons.data ?? []) as Season[]);
     const tournaments = await this.client
       .from('tournaments')
-      .select('id, season_date_id, name, category, date, half_day, max_teams, registration_opens_at, registration_closes_at, published, season_dates(kind, round_number), clubs(name)')
+      .select('id, season_date_id, name, category, date, half_day, venue, max_teams, registration_opens_at, registration_closes_at, published, season_dates(kind, round_number), clubs(name)')
       .order('date');
     this.tournaments.set((tournaments.data ?? []) as unknown as TournamentRow[]);
     const registrations = await this.client.from('registrations').select('id, tournament_id, team_id, category, status');
@@ -461,6 +463,14 @@ export class AccountService {
   async verifyCode(email: string, token: string): Promise<string | null> {
     const { error } = await this.client.auth.verifyOtp({ email: email.trim(), token: token.trim(), type: 'email' });
     return error ? 'Code incorrect ou expiré. Demande un nouveau code.' : null;
+  }
+
+  /** Lieu du tournoi (administrateur ou club organisateur). Vide : effacé. */
+  async setVenue(tournamentId: string, venue: string): Promise<string | null> {
+    const { error } = await this.client.from('tournaments').update({ venue: venue.trim() || null }).eq('id', tournamentId);
+    if (error) return error.message;
+    await this.refresh();
+    return null;
   }
 
   /** Table de marque d'un tournoi (administrateur ou club organisateur) : comptes désignés pour saisir les scores. */

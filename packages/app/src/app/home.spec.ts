@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sheetsToFill, upcomingTournaments } from './home';
+import { liveSummary, sheetsToFill, upcomingTournaments } from './home';
 
 describe('accueil', () => {
   it('tournois des 7 prochains jours, du plus proche au plus lointain', () => {
@@ -24,5 +24,27 @@ describe('accueil', () => {
     };
     expect(sheetsToFill(args)).toEqual([{ tournamentId: 't1', teamId: 'a', teamName: 'Bears', date: '2026-12-13' }]);
     expect(sheetsToFill({ ...args, userId: null })).toEqual([]);
+  });
+});
+
+describe('scores en direct', () => {
+  const names: Record<string, string> = { a: 'Les Tuches', b: 'Funky Five Bears', c: 'Racing', d: 'VRAC' };
+  const nameOf = (id?: string) => (id ? names[id]! : '?');
+  const time = (m: number) => `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`;
+  const matches = [
+    { slot: 0, field: 1, startMinutes: 810, status: 'played', homeId: 'a', awayId: 'b', homeScore: 4, awayScore: 1 },
+    { slot: 1, field: 1, startMinutes: 824, status: 'played', homeId: 'c', awayId: 'd', forfeit: 'away' },
+    { slot: 2, field: 1, startMinutes: 838, status: 'ready', homeId: 'a', awayId: 'c' },
+    { slot: 2, field: 2, startMinutes: 838, status: 'ready', homeId: 'b', awayId: 'd' },
+    { slot: 3, field: 1, startMinutes: 852, status: 'waiting' },
+  ];
+  it('derniers résultats (récents d\'abord, forfait signalé) et deux prochains matchs', () => {
+    expect(liveSummary(matches, nameOf, time)).toEqual({
+      results: ['Racing forfait VRAC', 'Les Tuches 4 - 1 Funky Five Bears'],
+      next: ['13h58 T1 · Les Tuches contre Racing', '13h58 T2 · Funky Five Bears contre VRAC'],
+    });
+  });
+  it('rien à montrer avant le premier match', () => {
+    expect(liveSummary([], nameOf, time)).toEqual({ results: [], next: [] });
   });
 });

@@ -34,3 +34,37 @@ export function sheetsToFill(args: {
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
+
+export interface LiveMatch {
+  slot: number;
+  field: number;
+  startMinutes: number;
+  status: string;
+  homeId?: string;
+  awayId?: string;
+  homeScore?: number;
+  awayScore?: number;
+  forfeit?: string;
+}
+
+export interface LiveSummary {
+  /** Derniers résultats, du plus récent au plus ancien. */
+  results: string[];
+  /** Prochains matchs à jouer, dans l'ordre. */
+  next: string[];
+}
+
+/** Résumé « en direct » d'un tournoi : trois derniers résultats et deux prochains matchs. */
+export function liveSummary(matches: readonly LiveMatch[], nameOf: (id: string | undefined) => string, time: (minutes: number) => string): LiveSummary {
+  const results = matches
+    .filter((m) => m.status === 'played')
+    .sort((a, b) => b.slot - a.slot || b.field - a.field)
+    .slice(0, 3)
+    .map((m) => `${nameOf(m.homeId)} ${m.forfeit ? 'forfait' : `${m.homeScore ?? 0} - ${m.awayScore ?? 0}`} ${nameOf(m.awayId)}`);
+  const next = matches
+    .filter((m) => m.status === 'ready' || m.status === 'needs_sudden_death')
+    .sort((a, b) => a.slot - b.slot || a.field - b.field)
+    .slice(0, 2)
+    .map((m) => `${time(m.startMinutes)} T${m.field} · ${nameOf(m.homeId)} contre ${nameOf(m.awayId)}`);
+  return { results, next };
+}
