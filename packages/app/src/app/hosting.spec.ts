@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultFormat, existingTournament, hostedTournamentName, offersOpen, weekendDay } from './hosting';
+import { wishLabel, defaultFormat, existingTournament, hostedTournamentName, offersOpen, weekendDay } from './hosting';
 
 describe('candidatures pour accueillir un tournoi', () => {
   const tournaments = [
@@ -33,5 +33,12 @@ describe('candidatures pour accueillir un tournoi', () => {
     expect(offersOpen('2026-09-30', '2026-09-30')).toBe(true);
     expect(offersOpen('2026-09-30', '2026-10-01')).toBe(false);
     expect(offersOpen(null, '2026-09-01')).toBe(false);
+  });
+
+  it('affiche le souhait de jour et de demi-journée', () => {
+    expect(wishLabel('sunday', 'morning')).toBe('Dimanche matin');
+    expect(wishLabel('saturday', null)).toBe('Samedi');
+    expect(wishLabel(null, 'afternoon')).toBe('Après-midi');
+    expect(wishLabel(null, null)).toBe('—');
   });
 });
