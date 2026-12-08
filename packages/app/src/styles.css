@@ -94,3 +94,4 @@ header nav button.active { background: rgba(255, 255, 255, .22); font-weight: 70
 .home .tiles button { padding: 1rem; font-size: 1.05rem; }
 .home h3 { text-align: left; }
 .news { min-height: 6rem; border: 1px dashed #bbb; border-radius: 8px; padding: .75rem; text-align: left; }
+.home .banner { max-width: 100%; height: auto; border-radius: 10px; }

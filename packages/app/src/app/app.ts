@@ -29,7 +29,7 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account';
       @switch (section()) {
         @case ('home') {
           <section class="home">
-            <img src="logo-5.svg" alt="Logo Rugby à 5" width="120" height="120" />
+            <img src="logo-5.png" alt="Rugby à 5" class="banner" />
             <h2>Rugby A 5 - LIFR</h2>
             <div class="tiles">
               <button type="button" class="primary" (click)="go('create')">Nouveau tournoi</button>

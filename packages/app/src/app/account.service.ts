@@ -1,3 +1,4 @@
+import { roleLabels, type RoleRow } from './roles';
 import { computed, inject, Injectable, InjectionToken, signal } from '@angular/core';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { SeasonDateRow } from './season-calendar';
@@ -78,6 +79,7 @@ export interface Standing {
 
 export interface Team {
   id: string;
+  managerId?: string;
   name: string;
   category: string;
   club: Club;
@@ -95,6 +97,11 @@ export class AccountService {
 
   readonly email = signal<string | null>(null);
   readonly isAdmin = signal(false);
+  readonly userId = signal<string | null>(null);
+  /** Rôles de l'utilisateur connecté (admin, organisateur et table de marque par tournoi). */
+  readonly roles = signal<RoleRow[]>([]);
+  /** Libellés des rôles, y compris responsable d'équipe. */
+  readonly roleLabels = computed(() => roleLabels(this.roles(), this.teams().filter((t) => t.managerId && t.managerId === this.userId()).length));
   readonly teams = signal<Team[]>([]);
   readonly clubs = signal<Club[]>([]);
   readonly seasons = signal<Season[]>([]);
@@ -112,9 +119,11 @@ export class AccountService {
   constructor() {
     this.client.auth.onAuthStateChange((_event, session) => {
       this.email.set(session?.user.email ?? null);
+      this.userId.set(session?.user.id ?? null);
       if (session) void this.refresh();
       else {
         this.isAdmin.set(false);
+        this.roles.set([]);
         this.teams.set([]);
       }
     });
@@ -140,9 +149,9 @@ export class AccountService {
     await this.loadStandings();
     const clubs = await this.client.from('clubs').select('id, code, name').order('name');
     this.clubs.set((clubs.data ?? []) as Club[]);
-    const teams = await this.client.from('teams').select('id, name, category, clubs(id, code, name)').order('name');
+    const teams = await this.client.from('teams').select('id, name, category, manager_id, clubs(id, code, name)').order('name');
     this.teams.set(
-      (teams.data ?? []).map((t) => ({ id: t.id as string, name: t.name as string, category: t.category as string, club: t.clubs as unknown as Club })),
+      (teams.data ?? []).map((t) => ({ id: t.id as string, name: t.name as string, category: t.category as string, managerId: t.manager_id as string, club: t.clubs as unknown as Club })),
     );
     const seasons = await this.client.from('seasons').select('id, label, starts_on, ends_on, hosting_offers_close_on, season_dates(kind, round_number, weekend_start)').order('starts_on', { ascending: false });
     this.seasons.set((seasons.data ?? []) as Season[]);
@@ -153,8 +162,9 @@ export class AccountService {
     this.tournaments.set((tournaments.data ?? []) as unknown as TournamentRow[]);
     const registrations = await this.client.from('registrations').select('id, tournament_id, team_id, category, status');
     this.registrations.set((registrations.data ?? []) as Registration[]);
-    const { data } = await this.client.from('user_roles').select('role').eq('role', 'admin').limit(1);
-    this.isAdmin.set((data ?? []).length > 0);
+    const { data } = await this.client.from('user_roles').select('role, tournament_id').eq('user_id', this.userId() ?? '');
+    this.roles.set((data ?? []) as RoleRow[]);
+    this.isAdmin.set(this.roles().some((r) => r.role === 'admin'));
   }
 
   /** Crée une équipe pour le club dont on donne le code. Renvoie un message d'erreur, ou null. */
