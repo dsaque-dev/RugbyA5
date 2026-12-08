@@ -1,4 +1,5 @@
 import { defaultFormat, existingTournament, hostedTournamentName, weekendDay } from './hosting';
+import type { SheetSignature } from './signature';
 import { cleanSheet, type SheetCoach, type SheetData, type SheetPlayer, type SheetReferee } from './match-sheet';
 import { cacheRoles, cachedRoles, canRunTournaments, clearCachedRoles, roleLabels, type RoleRow } from './roles';
 import { computed, inject, Injectable, InjectionToken, signal } from '@angular/core';
@@ -88,6 +89,8 @@ export interface MatchSheet {
   players: SheetPlayer[];
   referees: SheetReferee[];
   coach: SheetCoach;
+  /** Signature du responsable de l'équipe. */
+  signature: SheetSignature | null;
   status: 'draft' | 'submitted' | 'verified';
   verified_at: string | null;
 }
@@ -243,7 +246,7 @@ export class AccountService {
     this.tournaments.set((tournaments.data ?? []) as unknown as TournamentRow[]);
     const registrations = await this.client.from('registrations').select('id, tournament_id, team_id, category, status');
     this.registrations.set((registrations.data ?? []) as Registration[]);
-    const sheets = await this.client.from('match_sheets').select('id, tournament_id, team_id, players, referees, coach, status, verified_at');
+    const sheets = await this.client.from('match_sheets').select('id, tournament_id, team_id, players, referees, coach, signature, status, verified_at');
     this.sheets.set((sheets.data ?? []) as unknown as MatchSheet[]);
     const offers = await this.client.from('hosting_offers').select('id, season_date_id, club_id, category, preferred_day, preferred_half_day, note, status, proposed_by, clubs(name)').order('created_at');
     this.offers.set((offers.data ?? []) as unknown as HostingOffer[]);
@@ -477,10 +480,10 @@ export class AccountService {
   }
 
   /** Enregistre la feuille de match d'une équipe pour un tournoi (une seule par équipe et par tournoi). */
-  async saveSheet(tournamentId: string, teamId: string, data: SheetData, status: MatchSheet['status']): Promise<string | null> {
+  async saveSheet(tournamentId: string, teamId: string, data: SheetData, status: MatchSheet['status'], signature?: SheetSignature): Promise<string | null> {
     const { error } = await this.client
       .from('match_sheets')
-      .upsert({ tournament_id: tournamentId, team_id: teamId, ...cleanSheet(data), status }, { onConflict: 'tournament_id,team_id' });
+      .upsert({ tournament_id: tournamentId, team_id: teamId, ...cleanSheet(data), status, ...(signature ? { signature } : {}) }, { onConflict: 'tournament_id,team_id' });
     if (error) return error.message.includes('row-level security') ? "Cette feuille n'est plus modifiable (déjà vérifiée) ou l'équipe n'est pas inscrite." : error.message;
     await this.refresh();
     return null;

@@ -445,3 +445,36 @@ describe('migration des feuilles de match relançable', () => {
     expect((await db.query<{ count: number }>("select count(*)::int as count from pg_policies where tablename = 'match_sheets'")).rows[0]!.count).toBe(4);
   });
 });
+
+describe('signatures', () => {
+  const sig = "insert into public.match_signatures (tournament_id, match_id, role, strokes, width, height, score_home, score_away, signed_at, signed_by) values ($1, 'M1', 'home', '[[[1,2],[3,4]]]', 300, 120, 3, 2, now(), $2)";
+
+  it("la table de marque, l'organisateur et l'administrateur signent ; ni le public ni un tiers", async () => {
+    await as(SCORER, sig, [tournamentId, SCORER]);
+    await as(ORGA, "update public.match_signatures set score_home = 4 where match_id = 'M1'");
+    expect(await as(ADMIN, 'select * from public.match_signatures')).toHaveLength(1);
+    await rejected(OTHER, sig.replace("'M1', 'home'", "'M2', 'home'"), [tournamentId, OTHER]);
+    await rejected(null, 'select * from public.match_signatures');
+    expect(await as(OTHER, 'select * from public.match_signatures')).toHaveLength(0);
+  });
+
+  it("une signature ne peut pas être attribuée à un autre signataire ni supprimée", async () => {
+    await rejected(SCORER, sig, [tournamentId, ORGA]);
+    await as(SCORER, sig, [tournamentId, SCORER]);
+    await rejected(SCORER, 'delete from public.match_signatures');
+    await rejected(ADMIN, 'delete from public.match_signatures');
+  });
+
+  it("le responsable d'équipe signe sa feuille, et l'organisateur la lit", async () => {
+    await db.query("insert into public.registrations (tournament_id, team_id) values ($1, $2)", [tournamentId, teamId]);
+    const id = (await as<{ id: string }>(MANAGER, "insert into public.match_sheets (tournament_id, team_id, status, signature) values ($1, $2, 'submitted', '{\"strokes\":[],\"width\":300,\"height\":120,\"content_hash\":\"abc\"}') returning id", [tournamentId, teamId]))[0]!.id;
+    const [row] = await as<{ signature: { content_hash: string } }>(ORGA, 'select signature from public.match_sheets where id = $1', [id]);
+    expect(row!.signature.content_hash).toBe('abc');
+  });
+
+  it('la migration est relançable', async () => {
+    const file = readFileSync(join(MIGRATIONS, '20261209120000_signatures.sql'), 'utf8');
+    await db.exec(file);
+    await db.exec(file);
+  });
+});

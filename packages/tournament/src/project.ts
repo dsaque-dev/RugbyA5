@@ -12,12 +12,14 @@ import {
   type TeamId,
   type TeamRef,
 } from '@rugby-a5/rules';
-import type { MatchState, PoolState, TeamInfo, TournamentEvent, TournamentSetup, TournamentState } from './types.js';
+import type { MatchState, PoolState, SignRole, TeamInfo, TournamentEvent, TournamentSetup, TournamentState } from './types.js';
 
 interface MatchInputs {
   score?: { home: number; away: number };
   forfeit?: Side;
   suddenDeath?: Side;
+  /** Score signé, par signataire. */
+  signed?: Partial<Record<SignRole, { home: number; away: number }>>;
 }
 
 /** Rejoue le journal : pour chaque match, le dernier événement de chaque sorte l'emporte. */
@@ -46,6 +48,9 @@ function collect(events: readonly TournamentEvent[], matchIds: ReadonlySet<strin
         break;
       case 'sudden_death_won':
         cur.suddenDeath = e.side;
+        break;
+      case 'match_signed':
+        cur.signed = { ...cur.signed, [e.role]: { home: e.home, away: e.away } };
         break;
     }
     byMatch.set(e.matchId, cur);
@@ -121,10 +126,14 @@ export function projectTournament(setup: TournamentSetup, events: readonly Tourn
       startMinutes: slotStartMinutes(setup.startMinutes, m.slot, setup.halfMinutes, setup.transitionMinutes),
       status: homeId && awayId ? 'ready' : 'waiting',
       refereeIds,
+      signatures: {},
       ...(homeId ? { homeId } : {}),
       ...(awayId ? { awayId } : {}),
     };
     states.set(m.id, state);
+    for (const [role, signed] of Object.entries(inp.signed ?? {}) as [SignRole, { home: number; away: number }][]) {
+      state.signatures[role] = inp.score && inp.score.home === signed.home && inp.score.away === signed.away ? 'valid' : 'outdated';
+    }
     if (!homeId || !awayId) continue;
 
     if (inp.score) {

@@ -1,4 +1,5 @@
-import type { TournamentEvent } from '@rugby-a5/tournament';
+import type { SignRole, TournamentEvent } from '@rugby-a5/tournament';
+import type { Signature } from './signature';
 
 /** Configuration enregistrée d'un tournoi (sérialisable ; le programme est reconstruit depuis la clé de format). */
 export interface StoredTournament {
@@ -24,13 +25,30 @@ export interface StoredTournament {
   createdAt: string;
 }
 
+/** Signature d'un match (capitaine ou arbitre), gardée sur l'appareil puis envoyée à la ligue : jamais publique. */
+export interface StoredSignature {
+  /** `${tournoi}:${match}:${rôle}` : une signature par signataire et par match, remplaçable. */
+  id: string;
+  tournamentId: string;
+  matchId: string;
+  role: SignRole;
+  signature: Signature;
+  /** Score au moment de la signature. */
+  score: { home: number; away: number };
+  signedAt: string;
+  /** Envoyée à la base. */
+  synced: boolean;
+}
+
+export const signatureId = (tournamentId: string, matchId: string, role: SignRole): string => `${tournamentId}:${matchId}:${role}`;
+
 export interface StoredEvent {
   tournamentId: string;
   event: TournamentEvent;
 }
 
 const DB_NAME = 'rugby-a5';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 /** Stockage local (IndexedDB) : fonctionne sans réseau, sert de source de vérité sur l'appareil. */
 export class LocalStore {
@@ -43,9 +61,15 @@ export class LocalStore {
       const req = this.factory.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = () => {
         const db = req.result;
-        db.createObjectStore('tournaments', { keyPath: 'id' });
-        const events = db.createObjectStore('events', { keyPath: 'event.id' });
-        events.createIndex('byTournament', 'tournamentId');
+        if (!db.objectStoreNames.contains('tournaments')) db.createObjectStore('tournaments', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('events')) {
+          const events = db.createObjectStore('events', { keyPath: 'event.id' });
+          events.createIndex('byTournament', 'tournamentId');
+        }
+        if (!db.objectStoreNames.contains('signatures')) {
+          const signatures = db.createObjectStore('signatures', { keyPath: 'id' });
+          signatures.createIndex('byTournament', 'tournamentId');
+        }
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
@@ -87,7 +111,16 @@ export class LocalStore {
     return all.map((e) => e.event).sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
   }
 
+  saveSignature(s: StoredSignature): Promise<unknown> {
+    return this.run('signatures', 'readwrite', (st) => st.put(s));
+  }
+
+  listSignatures(tournamentId: string): Promise<StoredSignature[]> {
+    return this.run<StoredSignature[]>('signatures', 'readonly', (st) => st.index('byTournament').getAll(tournamentId));
+  }
+
   async deleteTournament(id: string): Promise<void> {
+    for (const sg of await this.listSignatures(id)) await this.run('signatures', 'readwrite', (st) => st.delete(sg.id));
     const events = await this.listEvents(id);
     await this.run('tournaments', 'readwrite', (s) => s.delete(id));
     for (const e of events) await this.run('events', 'readwrite', (s) => s.delete(e.id));

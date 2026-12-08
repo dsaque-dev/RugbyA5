@@ -84,6 +84,8 @@ La licence est `AAAAMMS` + 6 chiffres : année de naissance, mois de naissance, 
 
 **P11. Classement du championnat.** Page Classement : un onglet par catégorie, saison la plus récente, « après la date D3 » ; points 6-5-4-3-2 puis 1 par équipe ayant participé ; égalité départagée par la différence d'essais. Le **mixte +50 n'a pas de classement** (participation seulement).
 
+**P13. Signatures.** (a) Feuille d'équipe : le responsable ouvre sa feuille › « Signer la feuille » › dessine au doigt (ou à la souris) dans la zone › « Valider la signature » ; « Envoyer au club organisateur » n'est possible qu'avec une signature à jour ; modifier la feuille après coup rend la signature caduque (message « à signer de nouveau »). L'organisateur voit la signature, un avertissement si elle manque ou est caduque ; elle figure sur l'impression. (b) Match : dans l'onglet Matchs d'un tournoi, sous un match dont le score est saisi : **Signatures** › « Signer » pour le capitaine de chaque équipe et pour l'arbitre ; « ✓ signée » ; changer le score rend les signatures caduques (« Score modifié : à signer de nouveau »). *Attendu* : une zone vide ou un simple point est refusé ; sans score, pas de signature de match ; le visiteur d'un tournoi publié voit seulement « Match signé : capitaine …, arbitre » (jamais le tracé) ; les tracés ne sont lisibles que de l'administrateur, de l'organisateur et de la table de marque.
+
 **P12. Hors ligne.** Couper le réseau après connexion : l'accueil, la saisie d'un tournoi local déjà ouvert et le Programme restent utilisables ; les rôles du dernier chargement sont gardés sur l'appareil.
 
 ## 6. Données utiles

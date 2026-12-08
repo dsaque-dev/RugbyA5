@@ -1,9 +1,10 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { positions, type CategoryCode, type Side } from '@rugby-a5/rules';
-import { projectTournament, type TournamentEvent, type TournamentSetup, type TournamentState } from '@rugby-a5/tournament';
+import { projectTournament, type SignRole, type TournamentEvent, type TournamentSetup, type TournamentState } from '@rugby-a5/tournament';
 import { programFor, rulesFor } from './formats';
 import { TournamentSync } from './tournament-sync';
-import { LocalStore, type StoredTournament } from './storage';
+import { LocalStore, signatureId, type StoredSignature, type StoredTournament } from './storage';
+import type { Signature } from './signature';
 
 export function toSetup(t: StoredTournament): TournamentSetup {
   const program = programFor(t.formatKey);
@@ -32,6 +33,8 @@ export class TournamentService {
   readonly syncMessage = signal('');
   /** Tournoi publié consulté sans compte : aucune saisie possible. */
   readonly readOnly = signal(false);
+  /** Signatures des matchs du tournoi ouvert (privées, gardées sur l'appareil). */
+  readonly signatures = signal<StoredSignature[]>([]);
   readonly list = signal<StoredTournament[]>([]);
   readonly current = signal<StoredTournament | null>(null);
   private readonly events = signal<TournamentEvent[]>([]);
@@ -61,6 +64,7 @@ export class TournamentService {
     const t = await this.store.getTournament(id);
     if (!t) return;
     this.events.set(await this.store.listEvents(id));
+    this.signatures.set(await this.store.listSignatures(id));
     this.readOnly.set(false);
     this.current.set(t);
   }
@@ -70,6 +74,7 @@ export class TournamentService {
     const found = await this.remote.fetchPublic(dbId);
     if (!found) return false;
     this.events.set(found.events);
+    this.signatures.set([]);
     this.readOnly.set(true);
     this.current.set(found.tournament);
     return true;
@@ -92,11 +97,42 @@ export class TournamentService {
     if (!res.events) return;
     for (const e of res.received) await this.store.addEvent(t.id, e);
     if (res.received.length > 0) this.events.set(res.events);
+    await this.syncSignatures(t);
+  }
+
+  private async syncSignatures(t: StoredTournament): Promise<void> {
+    const res = await this.remote.syncSignatures(t, this.signatures());
+    if (res.error) this.syncMessage.set(res.error);
+    const sent = new Set(res.pushed);
+    for (const s of this.signatures().filter((x) => sent.has(x.id))) await this.store.saveSignature({ ...s, synced: true });
+    for (const s of res.received) await this.store.saveSignature(s);
+    if (sent.size > 0 || res.received.length > 0) this.signatures.set(await this.store.listSignatures(t.id));
+  }
+
+  signatureOf(matchId: string, role: SignRole): StoredSignature | undefined {
+    return this.signatures().find((s) => s.matchId === matchId && s.role === role);
+  }
+
+  /** Signature d'un match par un capitaine ou l'arbitre : le tracé reste privé, le journal reçoit seulement le repère « signé » avec le score signé. */
+  async sign(matchId: string, role: SignRole, signature: Signature): Promise<string | null> {
+    const t = this.current();
+    if (!t || this.readOnly()) return 'Aucun tournoi ouvert.';
+    const m = this.state()?.matches.find((x) => x.id === matchId);
+    if (!m || m.homeScore === undefined || m.awayScore === undefined) return "Le score doit être saisi avant de signer le match.";
+    const stored: StoredSignature = {
+      id: signatureId(t.id, matchId, role), tournamentId: t.id, matchId, role, signature,
+      score: { home: m.homeScore, away: m.awayScore }, signedAt: new Date().toISOString(), synced: false,
+    };
+    await this.store.saveSignature(stored);
+    this.signatures.update((all) => [...all.filter((s) => s.id !== stored.id), stored]);
+    await this.record({ type: 'match_signed', matchId, role, home: m.homeScore, away: m.awayScore });
+    return null;
   }
 
   close(): void {
     this.readOnly.set(false);
     this.syncMessage.set('');
+    this.signatures.set([]);
     this.current.set(null);
     this.events.set([]);
   }

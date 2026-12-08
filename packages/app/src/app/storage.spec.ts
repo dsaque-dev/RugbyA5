@@ -37,3 +37,25 @@ describe('LocalStore (IndexedDB)', () => {
     expect(await store.listEvents('a')).toEqual([]);
   });
 });
+
+describe('signatures de match (IndexedDB)', () => {
+  const sg = (role: 'home' | 'away' | 'referee') => ({
+    id: `T:M1:${role}`, tournamentId: 'T', matchId: 'M1', role,
+    signature: { strokes: [[[1, 1], [2, 2]]] as [number, number][][], width: 320, height: 140 },
+    score: { home: 3, away: 2 }, signedAt: '2026-12-06T10:00:00Z', synced: false,
+  });
+
+  it('enregistre, remplace et relit les signatures d\'un tournoi, et les supprime avec lui', async () => {
+    const store = new LocalStore(new IDBFactory());
+    await store.saveTournament(tournament('T', '2026-12-01T10:00:00Z'));
+    await store.saveSignature(sg('home'));
+    await store.saveSignature(sg('referee'));
+    await store.saveSignature({ ...sg('home'), score: { home: 4, away: 2 }, synced: true });
+    const list = await store.listSignatures('T');
+    expect(list).toHaveLength(2);
+    expect(list.find((s) => s.role === 'home')).toMatchObject({ score: { home: 4, away: 2 }, synced: true });
+    expect(await store.listSignatures('autre')).toEqual([]);
+    await store.deleteTournament('T');
+    expect(await store.listSignatures('T')).toEqual([]);
+  });
+});

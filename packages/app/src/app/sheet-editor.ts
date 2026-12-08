@@ -1,15 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { AccountService, TEAM_CATEGORIES } from './account.service';
 import {
-  emptyCoach, emptyPlayer, emptyReferee, emptySheet, MAX_PLAYERS, REFEREES, SHEET_STATUS, sexFromLicence, sheetWarnings,
+  cleanSheet, emptyCoach, emptyPlayer, emptyReferee, emptySheet, MAX_PLAYERS, REFEREES, SHEET_STATUS, sexFromLicence, sheetWarnings,
   type SheetCoach, type SheetData, type SheetPlayer, type SheetReferee,
 } from './match-sheet';
+import { SignaturePad } from './signature-pad';
+import { SignatureView } from './signature-view';
+import { contentHash, type Signature, type SheetSignature } from './signature';
 import { tournamentTitle } from './tournament-label';
 import { frDate } from './season-calendar';
 
 /** Feuille de match d'une équipe, sur le modèle de la ligue : équipe, joueurs, arbitres, entraîneur. */
 @Component({
   selector: 'app-sheet-editor',
+  imports: [SignaturePad, SignatureView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="sheet-print">
@@ -83,6 +87,23 @@ import { frDate } from './season-calendar';
         </tbody>
       </table>
 
+      <div class="sheet-signature">
+        <strong>Signature du responsable de l'équipe :</strong>
+        @if (signed(); as sg) {
+          <app-signature-view [signature]="sg" label="Signature du responsable" />
+          <span class="muted">Signée le {{ sg.signed_at.slice(0, 10) }}</span>
+          @if (signatureState() === 'outdated') { <span class="warn no-print">La feuille a changé depuis la signature : à signer de nouveau.</span> }
+        } @else {
+          <span class="muted">Pas encore signée.</span>
+        }
+        @if (canSign() && !signing()) {
+          <button type="button" class="no-print" (click)="signing.set(true)">{{ signed() ? 'Signer de nouveau' : 'Signer la feuille' }}</button>
+        }
+      </div>
+      @if (signing()) {
+        <div class="no-print"><app-signature-pad label="Signature du responsable de l'équipe" (signed)="sign($event)" (cancelled)="signing.set(false)" /></div>
+      }
+
       <p class="muted sheet-notes">
         1) La photocopie de la licence est autorisée. La licence doit comporter une photo et être signée ; elle sera contrôlée sur place par le club organisateur.
         Les Pass Rugby ne peuvent être souscrits que jusqu'au 30 octobre ; au-delà, un seul Pass Rugby par feuille de match est autorisé, uniquement pour les joueurs et joueuses.
@@ -90,12 +111,14 @@ import { frDate } from './season-calendar';
       </p>
     </div>
 
+    @if (canVerify() && signatureState() !== 'valid') { <p class="warn no-print">La feuille n'est pas signée par le responsable de l'équipe (ou a changé depuis la signature).</p> }
     @for (w of warnings(); track w) { <p class="warn no-print">{{ w }}</p> }
     <div class="no-print">
       @if (!locked()) {
         <button type="button" (click)="save('keep')">Enregistrer</button>
         @if (!canVerify() && sheet()?.status !== 'submitted') {
-          <button type="button" class="primary" (click)="save('submitted')">Envoyer au club organisateur</button>
+          <button type="button" class="primary" [disabled]="signatureState() !== 'valid'" (click)="save('submitted')">Envoyer au club organisateur</button>
+          @if (signatureState() !== 'valid') { <span class="muted">Signe la feuille (à jour) avant de l'envoyer.</span> }
         }
       }
       @if (canVerify() && sheet(); as s) {
@@ -142,6 +165,15 @@ export class SheetEditor {
     while (referees.length < REFEREES) referees.push(emptyReferee());
     return { players: s.players.length > 0 ? s.players.map((p) => ({ ...p })) : [emptyPlayer()], referees, coach: { ...emptyCoach(), ...s.coach } };
   });
+  protected readonly signing = signal(false);
+  protected readonly signed = computed<SheetSignature | null>(() => this.sheet()?.signature ?? null);
+  /** Le responsable signe sa feuille tant qu'elle n'est pas vérifiée ; l'organisateur ne signe pas à sa place. */
+  protected readonly canSign = computed(() => !this.canVerify() && !this.locked());
+  /** none : jamais signée ; valid : la signature porte sur le contenu affiché ; outdated : la feuille a changé depuis. */
+  protected readonly signatureState = computed<'none' | 'valid' | 'outdated'>(() => {
+    const sg = this.signed();
+    return !sg ? 'none' : sg.content_hash === contentHash(cleanSheet(this.data())) ? 'valid' : 'outdated';
+  });
   protected readonly locked = computed(() => this.sheet()?.status === 'verified' && !this.canVerify());
   protected readonly warnings = computed(() => sheetWarnings(this.category(), this.data(), this.tournament()?.date));
   protected readonly count = computed(() => this.data().players.filter((p) => p.last_name.trim() || p.first_name.trim() || p.licence.trim()).length);
@@ -182,6 +214,14 @@ export class SheetEditor {
 
   protected editCoach(field: keyof SheetCoach, value: string): void {
     this.data.update((d) => ({ ...d, coach: { ...d.coach, [field]: value } }));
+  }
+
+  /** Enregistre la feuille telle qu'elle est affichée, avec la signature. */
+  protected async sign(sig: Signature): Promise<void> {
+    const signature: SheetSignature = { ...sig, signed_at: new Date().toISOString(), content_hash: contentHash(cleanSheet(this.data())) };
+    const err = await this.acc.saveSheet(this.tournamentId(), this.teamId(), this.data(), this.sheet()?.status ?? 'draft', signature);
+    this.message.set(err ?? 'Feuille signée.');
+    if (!err) this.signing.set(false);
   }
 
   protected print(): void {

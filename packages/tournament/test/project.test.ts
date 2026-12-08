@@ -210,3 +210,37 @@ describe('classement final', () => {
     expect(r.map((x) => x.teamId)).toEqual(['t-A.1', 't-A.2', 't-A.3', 't-A.4', 't-A.5']);
   });
 });
+
+describe('signatures de match', () => {
+  const setup = setupOf('open-4');
+  const first = () => projectTournament(setup, []).matches[0]!;
+  const e = (n: number, ev: object) => ({ id: `e${n}`, at: `2026-12-06T10:0${n}:00Z`, ...ev }) as TournamentEvent;
+
+  it('un match sans signature n\'en a aucune', () => {
+    expect(first().signatures).toEqual({});
+  });
+
+  it('la signature est valable tant que le score signé est le score actuel', () => {
+    const id = first().id;
+    const events = [
+      e(1, { type: 'score_entered', matchId: id, home: 3, away: 2 }),
+      e(2, { type: 'match_signed', matchId: id, role: 'home', home: 3, away: 2 }),
+      e(3, { type: 'match_signed', matchId: id, role: 'referee', home: 3, away: 2 }),
+    ];
+    expect(projectTournament(setup, events).matches[0]!.signatures).toEqual({ home: 'valid', referee: 'valid' });
+  });
+
+  it('un score modifié après la signature la rend caduque, un score effacé aussi', () => {
+    const id = first().id;
+    const signed = [
+      e(1, { type: 'score_entered', matchId: id, home: 3, away: 2 }),
+      e(2, { type: 'match_signed', matchId: id, role: 'home', home: 3, away: 2 }),
+    ];
+    const changed = projectTournament(setup, [...signed, e(3, { type: 'score_entered', matchId: id, home: 3, away: 3 })]);
+    expect(changed.matches[0]!.signatures).toEqual({ home: 'outdated' });
+    const cleared = projectTournament(setup, [...signed, e(3, { type: 'score_cleared', matchId: id })]);
+    expect(cleared.matches[0]!.signatures).toEqual({ home: 'outdated' });
+    const resigned = projectTournament(setup, [...signed, e(3, { type: 'score_entered', matchId: id, home: 3, away: 3 }), e(4, { type: 'match_signed', matchId: id, role: 'home', home: 3, away: 3 })]);
+    expect(resigned.matches[0]!.signatures).toEqual({ home: 'valid' });
+  });
+});

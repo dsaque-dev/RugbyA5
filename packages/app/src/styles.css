@@ -108,3 +108,9 @@ header .brand .logo { height: 40px; width: auto; border-radius: 6px; }
   .sheet-print { position: absolute; left: 0; top: 0; width: 100%; }
   .sheet-print input, .sheet-print select { border: 0; padding: 0; background: none; }
 }
+/* Signatures */
+canvas.signature-pad { display: block; width: 100%; max-width: 320px; aspect-ratio: 320 / 140; border: 2px dashed #b5bcc4; border-radius: 6px; background: #fff; touch-action: none; cursor: crosshair; }
+svg.signature-view { width: 160px; height: auto; border-bottom: 1px solid #b5bcc4; background: #fff; }
+.sign-slot { display: inline-block; vertical-align: top; margin: .3rem .6rem .3rem 0; min-width: 9rem; }
+.sheet-signature { margin: .8rem 0; }
+.signatures { margin: .5rem 0; }

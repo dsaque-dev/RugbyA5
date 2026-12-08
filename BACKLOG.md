@@ -26,7 +26,7 @@ Réalisé : moteur de règles, formats de la ligue en données, validateur de pr
 
 ## Plus tard
 
-- [ ] Signatures des arbitres et des capitaines sur chaque match.
+- [x] Signatures dessinées au doigt : responsable sur la feuille d'équipe, capitaine de chaque équipe et arbitre sur chaque match.
 - [x] Feuilles de match dématérialisées par équipe (remplies le jour du tournoi, vérifiées par le club organisateur). Le numéro de licence (13 chiffres) donne le sexe pour les licenciés.
 - [ ] Un téléphone par terrain (T1 et T2) avec synchronisation.
 - [ ] Exports pour la ligue (format à définir avec elle).
