@@ -378,6 +378,7 @@ export class CreateTournament {
         date: this.date(),
         ...(!f.feria && this.category() ? { category: this.category() } : {}),
         ...this.calendarInfo(),
+        ...(this.linked() ? { dbTournamentId: this.linked()!.id } : {}),
         formatKey: f.key,
         assignment: { ...assignment },
         teams: rows.map((r, i) => ({

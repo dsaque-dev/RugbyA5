@@ -362,3 +362,17 @@ describe('e-mail dans le profil (rattacher un représentant à un club)', () => 
     expect(await as(id, "insert into public.hosting_offers (season_date_id, club_id, category) values ($1, $2, 'MIXTE') returning id", [openDateId, clubId])).toHaveLength(1);
   });
 });
+
+describe('page publique d\'un tournoi : configuration publiée', () => {
+  it('un visiteur lit la configuration (setup) d\'un tournoi publié, pas celle d\'un tournoi privé', async () => {
+    await db.query("update public.tournaments set setup = '{\"formatKey\":\"open-8-1t\"}'");
+    const rows = await as<{ id: string; formatkey: string }>(null, "select id, setup->>'formatKey' as formatkey from public.tournaments");
+    expect(rows.map((r) => r.id)).toEqual([publicTournamentId]);
+    expect(rows[0]!.formatkey).toBe('open-8-1t');
+  });
+
+  it('la table de marque ne modifie pas la configuration du tournoi, l\'organisateur oui', async () => {
+    expect(await as(SCORER, "update public.tournaments set setup = '{\"a\":1}' where id = $1 returning id", [tournamentId])).toHaveLength(0);
+    expect(await as(ORGA, "update public.tournaments set setup = '{\"a\":1}' where id = $1 returning id", [tournamentId])).toHaveLength(1);
+  });
+});

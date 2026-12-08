@@ -20,8 +20,8 @@ Réalisé : moteur de règles, formats de la ligue en données, validateur de pr
 - [ ] **Finale régionale** : un week-end, toutes les catégories au même lieu (un tournoi par catégorie) ; qualification et format à définir avec la ligue.
 - [ ] **Classement régional** par catégorie, recalculé après chaque tournoi open ; il fournit le rang des équipes pour la composition des poules. Grille de points de la ligue à obtenir.
 - [ ] Rôles : admin, club organisateur, table de marque, responsable d'équipe, public.
-- [ ] Page publique : planning, scores en direct, classements.
-- [ ] Synchronisation du journal d'événements avec le serveur au retour du réseau.
+- [x] Page publique : liste des tournois publiés (onglet Tournois), programme, scores et classements en lecture seule, actualisés toutes les 30 secondes.
+- [x] Synchronisation du journal avec le serveur (envoi et réception, sans doublon) pour les tournois liés au calendrier ; reste hors ligne tant qu'on n'est pas connecté.
 - [ ] Deuxième site pour le mixte +35 en cas de trop d'équipes.
 
 ## Plus tard

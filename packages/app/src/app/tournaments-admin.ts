@@ -21,7 +21,7 @@ import { fromLocalInput, toLocalInput, tournamentTitle, tournamentWhen } from '.
               <td>
                 <label>Ouverture <input type="datetime-local" [value]="opens()" (input)="opens.set(val($event))" /></label>
                 <label>Clôture <input type="datetime-local" [value]="closes()" (input)="closes.set(val($event))" /></label>
-                <label class="inline"><input type="checkbox" [checked]="published()" (change)="published.set(check($event))" /> Visible par les responsables d'équipe</label>
+                <label class="inline"><input type="checkbox" [checked]="published()" (change)="published.set(check($event))" /> Publié : visible par tous (inscriptions, programme, scores)</label>
               </td>
               <td class="actions">
                 <button type="button" class="primary" [disabled]="!closes() && published()" (click)="save(t)">Enregistrer</button>

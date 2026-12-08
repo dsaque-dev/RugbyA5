@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { Account } from './account';
 import { RankingPage } from './ranking-page';
-import { AccountService, TEAM_CATEGORIES } from './account.service';
+import { dateLabel } from './season-calendar';
+import { AccountService, TEAM_CATEGORIES, type PublicTournamentRow } from './account.service';
 import { CreateTournament } from './create-tournament';
 import { TournamentService } from './tournament.service';
 import { TournamentView } from './tournament-view';
@@ -47,6 +48,17 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account';
           } @else {
             <section>
               <button type="button" class="primary" (click)="go('create')">Nouveau tournoi</button>
+              <h2>Tournois de la ligue</h2>
+              @for (t of acc.publicTournaments(); track t.id) {
+                <div class="row">
+                  <button type="button" class="card" [disabled]="!t.live" (click)="openPublic(t.id)">
+                    <strong>{{ publicTitle(t) }}</strong>
+                    <span>{{ t.date }}{{ t.clubs ? ' · ' + t.clubs.name : '' }}{{ t.live ? '' : ' · programme à venir' }}</span>
+                  </button>
+                </div>
+              } @empty {
+                <p class="muted">Aucun tournoi publié pour l'instant.</p>
+              }
               <h2>Tournois sur cet appareil</h2>
               @for (t of svc.list(); track t.id) {
                 <div class="row">
@@ -82,6 +94,15 @@ export class App implements OnInit {
 
   ngOnInit(): void {
     void this.svc.refresh();
+    void this.acc.loadPublicTournaments();
+  }
+
+  protected publicTitle(t: PublicTournamentRow): string {
+    return `${dateLabel(t.season_dates.kind, t.season_dates.round_number)} · ${t.category ? this.categoryLabel(t.category) : 'Féria'}`;
+  }
+
+  protected async openPublic(id: string): Promise<void> {
+    if (!(await this.svc.openPublic(id))) alert("Le programme de ce tournoi n'est pas encore publié.");
   }
 
   protected categoryLabel(code: string): string {

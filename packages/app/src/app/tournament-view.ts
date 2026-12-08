@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { placementPlaces, type Side } from '@rugby-a5/rules';
 import { finalRanking, type MatchState } from '@rugby-a5/tournament';
 import { TEAM_CATEGORIES } from './account.service';
@@ -23,6 +23,14 @@ const STATUS_LABEL: Record<MatchState['status'], string> = {
       <section>
         <h2>{{ t.name }} <small>{{ t.date }}</small></h2>
         @if (t.category) { <p class="muted">{{ categoryLabel(t.category) }}</p> }
+        @if (svc.readOnly()) {
+          <p class="muted">Lecture seule · mise à jour automatique toutes les 30 secondes.
+            <button type="button" class="link" (click)="svc.reloadPublic()">Actualiser</button></p>
+        } @else if (t.dbTournamentId) {
+          <p class="muted">{{ syncLabel() }}
+            <button type="button" class="link" (click)="svc.sync()">Synchroniser</button></p>
+          @if (svc.syncMessage()) { <p class="warn">{{ svc.syncMessage() }}</p> }
+        }
         <nav class="tabs">
           <button type="button" [class.active]="tab() === 'programme'" (click)="tab.set('programme')">Programme</button>
           <button type="button" [class.active]="tab() === 'matchs'" (click)="tab.set('matchs')">Matchs</button>
@@ -51,12 +59,12 @@ const STATUS_LABEL: Record<MatchState['status'], string> = {
                 <div class="muted">Arbitre : {{ referees(m) }}</div>
 
                 @if (m.homeId && m.awayId) {
-                  @if (m.status === 'needs_sudden_death') {
+                  @if (m.status === 'needs_sudden_death' && !svc.readOnly()) {
                     <p class="warn">Égalité{{ m.result ? ' (' + m.result.home.score + ' - ' + m.result.away.score + ' avec bonus)' : '' }} : mort subite. Qui marque ?</p>
                     <button type="button" (click)="svc.suddenDeath(m.id, 'home')">{{ svc.teamName()(m.homeId) }}</button>
                     <button type="button" (click)="svc.suddenDeath(m.id, 'away')">{{ svc.teamName()(m.awayId) }}</button>
                   }
-                  @if (m.status !== 'waiting') {
+                  @if (m.status !== 'waiting' && !svc.readOnly()) {
                     <div class="entry">
                       <input type="number" min="0" inputmode="numeric" #h [value]="m.homeScore ?? ''" aria-label="Essais équipe 1" />
                       <input type="number" min="0" inputmode="numeric" #a [value]="m.awayScore ?? ''" aria-label="Essais équipe 2" />
@@ -82,7 +90,7 @@ const STATUS_LABEL: Record<MatchState['status'], string> = {
             }
           }
         } @else {
-          <app-regional-update />
+          @if (!svc.readOnly()) { <app-regional-update /> }
           <h3>Classement final</h3>
           <table>
             <thead><tr><th>Place</th><th>Équipe</th></tr></thead>
@@ -128,6 +136,17 @@ export class TournamentView {
   }
 
   protected readonly svc = inject(TournamentService);
+
+  constructor() {
+    // Tournoi publié consulté sans compte : le journal est rechargé régulièrement.
+    const timer = setInterval(() => void this.svc.reloadPublic(), 30_000);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  protected readonly syncLabel = computed(() => {
+    const status = this.svc.syncStatus();
+    return status === 'syncing' ? 'Synchronisation…' : status === 'ok' ? 'Synchronisé avec la ligue.' : status === 'error' ? 'Synchronisation en échec : les scores restent sur cet appareil.' : status === 'offline' ? 'Non synchronisé (pas de connexion).' : 'Tournoi de la ligue : les scores sont envoyés dès que tu es connecté.';
+  });
   protected readonly tab = signal<'programme' | 'matchs' | 'classements'>('programme');
 
   protected readonly slots = computed(() => {
