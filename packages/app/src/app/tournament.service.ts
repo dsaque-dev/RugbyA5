@@ -14,6 +14,7 @@ export function toSetup(t: StoredTournament): TournamentSetup {
       name: x.name,
       ...(x.category ? { category: x.category as CategoryCode } : {}),
       ...(x.club ? { club: x.club } : {}),
+      ...(x.clubCode ? { clubCode: x.clubCode } : {}),
     })),
     rules: rulesFor(t.formatKey),
     halfMinutes: t.halfMinutes,
