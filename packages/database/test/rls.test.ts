@@ -336,3 +336,13 @@ describe('résultats des opens et classement régional', () => {
     expect(await as(null, 'select points from public.regional_base')).toHaveLength(1);
   });
 });
+
+describe('classement du championnat public', () => {
+  it('un visiteur lit le classement avec les noms, sans accéder à la table des équipes', async () => {
+    await db.query("insert into public.regional_rankings (season_id, category, team_id, rank, points, tries_diff, tries, participations, through_round) values ($1, 'MIXTE', $2, 1, 18, 71, 85, 3, 3)", [seasonId, teamId]);
+    const rows = await as<{ team_name: string; club_name: string; points: string }>(null, 'select team_name, club_name, points from public.regional_standings');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ team_name: 'Les Fous', club_name: 'PUC' });
+    await rejected(null, 'select manager_id from public.teams');
+  });
+});

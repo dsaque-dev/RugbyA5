@@ -59,6 +59,23 @@ export function registrationOpen(t: Pick<TournamentRow, 'registration_opens_at' 
   return new Date(t.registration_closes_at) > now;
 }
 
+export interface Standing {
+  season_id: string;
+  season_label: string;
+  season_starts_on: string;
+  category: string;
+  team_id: string;
+  team_name: string;
+  club_name: string;
+  club_code: string;
+  rank: number;
+  points: number;
+  tries_diff: number;
+  tries: number;
+  participations: number;
+  through_round: number;
+}
+
 export interface Team {
   id: string;
   name: string;
@@ -82,8 +99,13 @@ export class AccountService {
   readonly clubs = signal<Club[]>([]);
   readonly seasons = signal<Season[]>([]);
   readonly tournaments = signal<TournamentRow[]>([]);
+  /** Classement du championnat (toutes catégories), lisible sans compte. */
+  readonly standings = signal<Standing[]>([]);
   /** Rang régional de la saison en cours, par équipe. */
-  readonly rankings = signal<{ team_id: string; category: string; rank: number }[]>([]);
+  readonly rankings = computed(() => {
+    const latest = this.standings().reduce((max, r) => (r.season_starts_on > max ? r.season_starts_on : max), '');
+    return this.standings().filter((r) => r.season_starts_on === latest).map((r) => ({ team_id: r.team_id, category: r.category, rank: r.rank }));
+  });
   readonly registrations = signal<Registration[]>([]);
   readonly signedIn = computed(() => this.email() !== null);
 
@@ -108,7 +130,14 @@ export class AccountService {
     await this.client.auth.signOut();
   }
 
+  /** Charge le classement du championnat : public, sans connexion. */
+  async loadStandings(): Promise<void> {
+    const { data } = await this.client.from('regional_standings').select('*').order('rank');
+    this.standings.set((data ?? []) as Standing[]);
+  }
+
   async refresh(): Promise<void> {
+    await this.loadStandings();
     const clubs = await this.client.from('clubs').select('id, code, name').order('name');
     this.clubs.set((clubs.data ?? []) as Club[]);
     const teams = await this.client.from('teams').select('id, name, category, clubs(id, code, name)').order('name');
@@ -117,11 +146,6 @@ export class AccountService {
     );
     const seasons = await this.client.from('seasons').select('id, label, starts_on, ends_on, hosting_offers_close_on, season_dates(kind, round_number, weekend_start)').order('starts_on', { ascending: false });
     this.seasons.set((seasons.data ?? []) as Season[]);
-    const current = this.seasons()[0]?.id;
-    if (current) {
-      const rankings = await this.client.from('regional_rankings').select('team_id, category, rank').eq('season_id', current);
-      this.rankings.set((rankings.data ?? []) as { team_id: string; category: string; rank: number }[]);
-    }
     const tournaments = await this.client
       .from('tournaments')
       .select('id, name, category, date, half_day, max_teams, registration_opens_at, registration_closes_at, published, season_dates(kind, round_number), clubs(name)')
