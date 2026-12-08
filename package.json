@@ -5,7 +5,8 @@
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "build": "npm run build --workspaces --if-present"
+    "build": "npm run build --workspaces --if-present",
+    "dev": "npm install && npm run build -w @rugby-a5/rules -w @rugby-a5/tournament && npm run start -w @rugby-a5/app"
   },
   "engines": { "node": ">=20" }
 }
