@@ -26,7 +26,7 @@ Réalisé : moteur de règles, formats de la ligue en données, validateur de pr
 - [ ] Feuilles de match dématérialisées par équipe (remplies le jour du tournoi, vérifiées par le club organisateur). Le numéro de licence (13 chiffres) donne le sexe pour les licenciés.
 - [ ] Un téléphone par terrain (T1 et T2) avec synchronisation.
 - [ ] Exports pour la ligue (format à définir avec elle).
-- [ ] Classement régional (bouclier).
+- [ ] Classement régional (bouclier) : points par open 6-5-4-3-2, 1 pour les autres équipes ayant participé, 0 si open non joué ; départage provisoire par nombre de 1res places, puis de 2es. Fonction `regionalStandings` faite, à brancher sur les résultats des opens.
 - [ ] Changement de catégorie en féria par le club organisateur (équipe sans les deux joueuses requises).
 
 ## Questions pour la ligue
@@ -54,3 +54,4 @@ Retour à la ligue
 - Format des résultats et des feuilles de match attendus par la ligue.
 - Calcul du bouclier régional.
 - Résultats réels de tournois passés pour vérifier que l'application retrouve exactement les classements.
+- Classement régional : tous les opens comptent-ils, ou seulement les N meilleurs résultats ?
