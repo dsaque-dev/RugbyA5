@@ -94,6 +94,18 @@ export function cleanSheet(d: SheetData): SheetData {
   return { players: cleanPlayers(d.players), referees: cleanReferees(d.referees), coach: cleanCoach(d.coach) };
 }
 
+/**
+ * Majorité à la date du tournoi d'après l'année et le mois de naissance lus dans la licence (le jour est inconnu) :
+ * 'minor' ou 'adult' quand c'est certain, undefined le mois des 18 ans.
+ */
+export function ageStatus(licence: string, tournamentDate: string): 'minor' | 'adult' | undefined {
+  const birth = birthFromLicence(licence);
+  if (!birth) return undefined;
+  const birthIndex = birth.year * 12 + birth.month;
+  const limit = (Number(tournamentDate.slice(0, 4)) - 18) * 12 + Number(tournamentDate.slice(5, 7));
+  return birthIndex > limit ? 'minor' : birthIndex < limit ? 'adult' : undefined;
+}
+
 const MIXED = new Set(['MIXTE', 'M35', 'M50']);
 const name = (p: { last_name: string; first_name: string }) => `${p.first_name} ${p.last_name}`.trim() || 'Sans nom';
 
@@ -141,6 +153,17 @@ export function sheetWarnings(category: string, data: SheetData, tournamentDate?
     if (!/^\d{13}$/.test(p.licence)) continue;
     if (seen.has(p.licence)) warnings.push(`Licence en double : ${p.licence} (${name(p)}).`);
     seen.add(p.licence);
+  }
+
+  if (tournamentDate) {
+    for (const p of players) {
+      const age = ageStatus(p.licence, tournamentDate);
+      const born = birthFromLicence(p.licence);
+      if (!age || !born) continue;
+      const when = `${String(born.month).padStart(2, '0')}/${born.year}`;
+      if (age === 'minor' && !p.minor) warnings.push(`${name(p)} est mineur(e) (né(e) en ${when}) : à cocher « mineur(e) ».`);
+      if (age === 'adult' && p.minor) warnings.push(`${name(p)} est coché(e) mineur(e) mais né(e) en ${when} : majeur(e) à la date du tournoi.`);
+    }
   }
 
   const passes = players.filter((p) => isPassRugby(p.licence)).length;

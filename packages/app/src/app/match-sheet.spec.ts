@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  birthFromLicence, cleanPlayers, emptyCoach, isLicence, licenceLooksWrong, isPassRugby, passRugbyDeadline, sexFromLicence, sheetWarnings,
+  ageStatus, birthFromLicence, cleanPlayers, emptyCoach, isLicence, licenceLooksWrong, isPassRugby, passRugbyDeadline, sexFromLicence, sheetWarnings,
   type SheetData, type SheetPlayer,
 } from './match-sheet';
 
@@ -110,5 +110,18 @@ describe('feuille de match : alertes', () => {
   it('la date limite du 30 octobre suit la saison', () => {
     expect(passRugbyDeadline('2026-11-21')).toBe('2026-10-30');
     expect(passRugbyDeadline('2027-03-14')).toBe('2026-10-30');
+  });
+
+  it('âge : mineur non coché, majeur coché mineur, et mois des 18 ans sans alerte', () => {
+    // tournoi le 21/11/2026 : né en novembre 2008 = 18 ans ce mois-ci (incertain) ; avant : majeur ; après : mineur
+    expect(ageStatus('2008121123456', '2026-11-21')).toBe('minor');
+    expect(ageStatus('2008101123456', '2026-11-21')).toBe('adult');
+    expect(ageStatus('2008111123456', '2026-11-21')).toBeUndefined();
+    expect(ageStatus('PASS RUGBY1', '2026-11-21')).toBeUndefined();
+    const young = ok({ players: [p('A', '2009051123456', { captain: true }), ...ok().players.slice(1)] });
+    expect(sheetWarnings('OPEN_M', young, '2026-11-21').join(' ')).toContain('est mineur(e) (né(e) en 05/2009)');
+    const wrong = ok({ players: [{ ...ok().players[0]!, minor: true }, ...ok().players.slice(1)] });
+    expect(sheetWarnings('MIXTE', wrong, '2026-11-21').join(' ')).toContain('majeur(e) à la date du tournoi');
+    expect(sheetWarnings('MIXTE', wrong).join(' ')).not.toContain('majeur(e)');
   });
 });
