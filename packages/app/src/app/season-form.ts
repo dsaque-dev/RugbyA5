@@ -78,6 +78,7 @@ export class SeasonForm {
       this.openIndexes().map((i) => this.opens()[i] ?? ''),
       this.feriaIndexes().map((i) => this.ferias()[i] ?? ''),
       this.final(),
+      { starts: this.starts(), ends: this.ends() },
     ),
   );
 

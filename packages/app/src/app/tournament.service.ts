@@ -67,6 +67,8 @@ export class TournamentService {
     this.signatures.set(await this.store.listSignatures(id));
     this.readOnly.set(false);
     this.current.set(t);
+    // Scores saisis hors ligne avant la fermeture de l'appli : ils partent dès l'ouverture du tournoi.
+    void this.sync();
   }
 
   /** Ouvre un tournoi publié, en lecture seule, depuis la base. Renvoie false si son programme n'est pas publié. */
@@ -90,6 +92,35 @@ export class TournamentService {
 
   /** Synchronise le tournoi ouvert avec la base : envoie les événements locaux, reçoit ceux des autres appareils. */
   async sync(): Promise<void> {
+    if (this.syncing) {
+      this.syncAgain = true;
+      return;
+    }
+    this.syncing = true;
+    try {
+      do {
+        this.syncAgain = false;
+        await this.syncOnce();
+      } while (this.syncAgain);
+    } finally {
+      this.syncing = false;
+    }
+  }
+
+  private syncing = false;
+  private syncAgain = false;
+
+  /** Au retour du réseau ou de l'appli au premier plan, le tournoi ouvert envoie ses scores sans action de l'utilisateur. */
+  private readonly autoSync = (() => {
+    if (typeof window === 'undefined') return;
+    const run = (): void => void this.sync();
+    window.addEventListener('online', run);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') run();
+    });
+  })();
+
+  private async syncOnce(): Promise<void> {
     const t = this.current();
     if (!t?.dbTournamentId || this.readOnly()) return;
     const res = await this.remote.sync(t, this.events());

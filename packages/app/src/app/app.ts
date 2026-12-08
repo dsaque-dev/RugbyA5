@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { Account } from './account';
 import { RankingPage } from './ranking-page';
-import { dateLabel } from './season-calendar';
+import { dateLabel, frDate } from './season-calendar';
 import { AccountService, TEAM_CATEGORIES, type PublicTournamentRow } from './account.service';
 import { CreateTournament } from './create-tournament';
 import { TournamentService } from './tournament.service';
@@ -53,7 +53,7 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account';
                 <div class="row">
                   <button type="button" class="card" [disabled]="!t.live" (click)="openPublic(t.id)">
                     <strong>{{ publicTitle(t) }}</strong>
-                    <span>{{ t.date }}{{ t.clubs ? ' · ' + t.clubs.name : '' }}{{ t.live ? '' : ' · programme à venir' }}</span>
+                    <span>{{ fr(t.date) }}{{ t.clubs ? ' · ' + t.clubs.name : '' }}{{ t.live ? '' : ' · programme à venir' }}</span>
                   </button>
                 </div>
               } @empty {
@@ -65,7 +65,7 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account';
                   <div class="row">
                     <button type="button" class="card" (click)="svc.open(t.id)">
                       <strong>{{ t.name }}</strong>
-                      <span>{{ t.category ? categoryLabel(t.category) + ' · ' : '' }}{{ t.date }}</span>
+                      <span>{{ t.category ? categoryLabel(t.category) + ' · ' : '' }}{{ fr(t.date) }}</span>
                     </button>
                     <button type="button" class="link danger" (click)="remove(t.id, t.name)">Supprimer</button>
                   </div>
@@ -98,6 +98,7 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account';
   `,
 })
 export class App implements OnInit {
+  protected readonly fr = frDate;
   protected readonly svc = inject(TournamentService);
   protected readonly acc = inject(AccountService);
   protected readonly section = signal<Section>('home');

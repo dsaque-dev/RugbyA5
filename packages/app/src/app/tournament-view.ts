@@ -3,6 +3,7 @@ import { placementPlaces, type Side } from '@rugby-a5/rules';
 import { finalRanking, type MatchState, type SignRole } from '@rugby-a5/tournament';
 import { TEAM_CATEGORIES } from './account.service';
 import { formatTime } from './formats';
+import { frDate } from './season-calendar';
 import { SignaturePad } from './signature-pad';
 import { SignatureView } from './signature-view';
 import type { Signature } from './signature';
@@ -24,7 +25,7 @@ const STATUS_LABEL: Record<MatchState['status'], string> = {
   template: `
     @if (svc.current(); as t) {
       <section>
-        <h2>{{ t.name }} <small>{{ t.date }}</small></h2>
+        <h2>{{ t.name }} <small>{{ fr(t.date) }}</small></h2>
         @if (t.category) { <p class="muted">{{ categoryLabel(t.category) }}</p> }
         @if (svc.readOnly()) {
           <p class="muted">Lecture seule · mise à jour automatique toutes les 30 secondes.
@@ -156,6 +157,7 @@ const STATUS_LABEL: Record<MatchState['status'], string> = {
   `,
 })
 export class TournamentView {
+  protected readonly fr = frDate;
   protected categoryLabel(code: string): string {
     return TEAM_CATEGORIES[code] ?? code;
   }
@@ -189,7 +191,7 @@ export class TournamentView {
 
   protected readonly syncLabel = computed(() => {
     const status = this.svc.syncStatus();
-    return status === 'syncing' ? 'Synchronisation…' : status === 'ok' ? 'Synchronisé avec la ligue.' : status === 'error' ? 'Synchronisation en échec : les scores restent sur cet appareil.' : status === 'offline' ? 'Non synchronisé (pas de connexion).' : 'Tournoi de la ligue : les scores sont envoyés dès que tu es connecté.';
+    return status === 'syncing' ? 'Synchronisation…' : status === 'ok' ? 'Synchronisé avec la ligue.' : status === 'error' ? 'Synchronisation en échec : les scores restent sur cet appareil.' : status === 'offline' ? 'Hors connexion : les scores restent sur l\'appareil et partiront au retour du réseau.' : status === 'signedout' ? 'Non synchronisé : connecte-toi pour envoyer les scores.' : 'Tournoi de la ligue : les scores sont envoyés dès que tu es connecté.';
   });
   protected readonly tab = signal<'programme' | 'matchs' | 'classements'>('programme');
 

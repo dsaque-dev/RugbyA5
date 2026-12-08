@@ -49,17 +49,21 @@ export interface PublicTournament {
 export class TournamentSync {
   private readonly client = inject(SUPABASE_CLIENT);
   /** État affiché dans la vue du tournoi. */
-  readonly status = signal<'idle' | 'syncing' | 'ok' | 'offline' | 'error'>('idle');
+  readonly status = signal<'idle' | 'syncing' | 'ok' | 'offline' | 'signedout' | 'error'>('idle');
 
   /** Envoie les événements manquants, publie la configuration (administrateur ou organisateur) et reçoit ceux des autres appareils. */
   async sync(t: StoredTournament, local: readonly TournamentEvent[]): Promise<SyncResult> {
     const dbId = t.dbTournamentId;
     if (!dbId) return { events: null, received: [], error: null };
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      this.status.set('offline');
+      return { events: null, received: [], error: null };
+    }
     this.status.set('syncing');
     try {
       const session = (await this.client.auth.getSession()).data.session;
       if (!session) {
-        this.status.set('offline');
+        this.status.set('signedout');
         return { events: null, received: [], error: 'Connecte-toi pour synchroniser ce tournoi.' };
       }
       const remote = await this.client.from('tournament_events').select('event').eq('tournament_id', dbId).order('at');
@@ -75,7 +79,7 @@ export class TournamentSync {
         if (sent.error) return this.fail(sent.error.message);
       }
       // La table de marque n'a pas le droit de modifier le tournoi : sans effet pour elle.
-      await this.client.from('tournaments').update({ setup: t }).eq('id', dbId);
+      await this.client.from('tournaments').update({ setup: t, format_key: t.formatKey, start_minutes: t.startMinutes }).eq('id', dbId);
       const localIds = new Set(local.map((e) => e.id));
       this.status.set('ok');
       return { events: mergeEvents(local, remoteEvents), received: remoteEvents.filter((e) => !localIds.has(e.id)), error: null };

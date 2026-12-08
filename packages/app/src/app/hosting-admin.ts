@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { AccountService, TEAM_CATEGORIES, type HostingOffer } from './account.service';
-import { existingTournament, wishLabel } from './hosting';
+import { currentSeason, existingTournament, wishLabel } from './hosting';
 import { dateLabel, frWeekend } from './season-calendar';
 
 /** Administrateur : candidatures par date, attribution des tournois, représentants des clubs. */
@@ -9,6 +9,13 @@ import { dateLabel, frWeekend } from './season-calendar';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (message()) { <p class="banner">{{ message() }}</p> }
+    @if (acc.seasons().length > 1) {
+      <label>Saison
+        <select (change)="seasonId.set(val($event))">
+          @for (x of acc.seasons(); track x.id) { <option [value]="x.id" [selected]="x.id === season()?.id">{{ x.label }}</option> }
+        </select>
+      </label>
+    }
     @if (season(); as s) {
       <p>Saison <strong>{{ s.label }}</strong> · date limite des candidatures :
         <input type="date" [value]="deadline() ?? s.hosting_offers_close_on ?? ''" (input)="deadline.set(val($event))" />
@@ -86,7 +93,9 @@ export class HostingAdmin {
   protected readonly email = signal('');
   protected readonly clubId = signal('');
 
-  protected readonly season = computed(() => this.acc.seasons()[0] ?? null);
+  protected readonly seasonId = signal('');
+  /** Saison en cours par défaut ; le sélecteur permet de préparer ou de consulter une autre saison. */
+  protected readonly season = computed(() => this.acc.seasons().find((s) => s.id === this.seasonId()) ?? currentSeason(this.acc.seasons(), new Date().toISOString().slice(0, 10)));
   protected readonly members = computed(() => this.acc.members().slice().sort((a, b) => this.clubName(a.club_id).localeCompare(this.clubName(b.club_id))));
 
   /** Par date du calendrier : les tournois (par catégorie) avec leurs candidatures. */

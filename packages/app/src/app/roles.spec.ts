@@ -21,6 +21,13 @@ describe('rôles affichés dans Mon compte', () => {
   });
 });
 
+describe('représentant de club', () => {
+  it('est affiché avec le nombre de clubs', () => {
+    expect(roleLabels([], 0, 2)).toEqual(['Représentant de club (2 clubs)']);
+    expect(roleLabels([{ role: 'admin', tournament_id: null }], 54, 1)).toEqual(['Administrateur de la ligue', 'Représentant de club (1 club)', "Responsable d'équipe (54 équipes)"]);
+  });
+});
+
 describe('accès à la gestion des tournois', () => {
   it('connecté et administrateur, organisateur ou table de marque', () => {
     expect(canRunTournaments(true, [{ role: 'admin', tournament_id: null }])).toBe(true);

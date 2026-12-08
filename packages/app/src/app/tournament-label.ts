@@ -7,6 +7,13 @@ export function tournamentTitle(t: TournamentRow): string {
   return `${label} · ${t.category ? (TEAM_CATEGORIES[t.category] ?? t.category) : 'Féria'}`;
 }
 
+/** Recherche tolérante : sans accents ni ponctuation, tous les mots saisis doivent se retrouver (« D5 open masculin » trouve « D5 · Open masculin »). */
+export function searchMatches(text: string, query: string): boolean {
+  const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const hay = norm(text);
+  return norm(query).split(' ').filter(Boolean).every((w) => hay.includes(w));
+}
+
 export function tournamentWhen(t: TournamentRow): string {
   return `${frDate(t.date)}, ${t.half_day === 'morning' ? 'matin' : 'après-midi'}`;
 }

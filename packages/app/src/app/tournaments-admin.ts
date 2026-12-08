@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { AccountService, registrationOpen, type TournamentRow } from './account.service';
 import { frDate } from './season-calendar';
-import { fromLocalInput, toLocalInput, tournamentTitle, tournamentWhen } from './tournament-label';
+import { fromLocalInput, searchMatches, toLocalInput, tournamentTitle, tournamentWhen } from './tournament-label';
 
 /** Administrateur : tournois attribués, période d'inscription et publication. */
 @Component({
@@ -52,8 +52,8 @@ export class TournamentsAdmin {
   protected readonly message = signal('');
 
   protected readonly shown = computed(() => {
-    const q = this.search().trim().toLowerCase();
-    return this.acc.tournaments().filter((t) => !q || `${tournamentTitle(t)} ${t.clubs?.name ?? ''}`.toLowerCase().includes(q));
+    const q = this.search();
+    return this.acc.tournaments().filter((t) => searchMatches(`${tournamentTitle(t)} ${t.clubs?.name ?? ''}`, q));
   });
 
   protected val(e: Event): string {

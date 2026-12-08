@@ -20,7 +20,7 @@ import { frDate } from './season-calendar';
       @if (message()) { <p class="banner no-print">{{ message() }}</p> }
       <p class="sheet-title">CHAMPIONNAT D'ÎLE DE FRANCE À 5 {{ season() }}<br />FEUILLE DE MATCH {{ title() }}{{ date() ? ' : ' + date() : '' }}</p>
       <p class="muted no-print">
-        Feuille {{ statusLabel() }}{{ sheet()?.verified_at ? ' le ' + sheet()!.verified_at!.slice(0, 10) : '' }}.
+        Feuille {{ statusLabel() }}{{ sheet()?.verified_at ? ' le ' + fr(sheet()!.verified_at!.slice(0, 10)) : '' }}.
         @if (locked()) { Elle est vérifiée par le club organisateur : plus modifiable. }
       </p>
       <table class="calendar clubs sheet-team">
@@ -146,6 +146,7 @@ export class SheetEditor {
   protected readonly team = computed(() => this.acc.teams().find((t) => t.id === this.teamId()));
   protected readonly tournament = computed(() => this.acc.tournaments().find((t) => t.id === this.tournamentId()));
   protected readonly title = computed(() => (this.tournament() ? tournamentTitle(this.tournament()!) : ''));
+  protected readonly fr = frDate;
   protected readonly date = computed(() => (this.tournament() ? frDate(this.tournament()!.date) : ''));
   protected readonly categoryLabel = computed(() => TEAM_CATEGORIES[this.category()] ?? this.category());
   /** Saison : de septembre à décembre, l'année en cours et la suivante ; de janvier à août, la précédente et l'année en cours. */
