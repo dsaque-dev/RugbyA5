@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { composePools, recommendHalfMinutes, refereeClubConflicts, seededRandom, type CategoryCode } from '@rugby-a5/rules';
+import { composePools, recommendHalfMinutes, refereeClubConflicts, seededRandom, slotCount, type CategoryCode } from '@rugby-a5/rules';
 import { CATEGORY_LABELS, FORMATS, programFor, type FormatChoice } from './formats';
 import type { StoredTournament } from './storage';
 import { AccountService, TEAM_CATEGORIES } from './account.service';
@@ -115,12 +115,19 @@ interface TeamRow {
 
       <h3>Horaires</h3>
       <label>Premier match <input type="time" [value]="start()" (input)="start.set(val($event))" /></label>
-      <label>Durée disponible
-        <select (change)="window.set(+val($event))">
+      <label>Durée disponible{{ windowTouched() ? '' : ' (proposée d\'après le programme)' }}
+        <select (change)="setWindow(+val($event))">
           @for (w of windows; track w) { <option [value]="w" [selected]="w === window()">{{ hours(w) }}</option> }
         </select>
         <span class="muted"> · fin du tournoi à {{ endTime() }}</span>
       </label>
+      <p class="muted">
+        Le programme compte {{ slots() }} créneaux de {{ slotMinutes() }} min (2 × {{ half() }} min de jeu + {{ transition() }} min de transition) :
+        dernier match à {{ clock(lastMatchStart()) }}, fin du programme à {{ clock(programEnd()) }}.
+        @if (windowTouched() && window() > spanRounded()) {
+          <button type="button" class="link" (click)="resetWindow()">Utiliser la durée calculée ({{ hours(spanRounded()) }})</button>
+        }
+      </p>
       <label>Transition entre deux matchs (minutes) <input type="number" min="0" [value]="transition()" (input)="transition.set(+val($event))" /></label>
       <label>Durée d'une mi-temps (minutes)
         <input type="number" min="3" max="10" [value]="half()" (input)="half.set(+val($event))" />
@@ -214,13 +221,43 @@ export class CreateTournament {
   protected readonly format = signal<FormatChoice>(FORMATS[1]!);
   protected readonly teams = signal<TeamRow[]>(this.blank(FORMATS[1]!.teams));
   protected readonly start = signal('09:45');
-  protected readonly window = signal(210);
+  private readonly chosenWindow = signal(210);
+  protected readonly windowTouched = signal(false);
+  protected readonly slots = computed(() => slotCount(programFor(this.format().key)));
+  /** Durée d'un créneau : deux mi-temps et la transition. */
+  protected readonly slotMinutes = computed(() => 2 * this.half() + this.transition());
+  /** Durée du programme, du premier coup de sifflet à la fin du dernier match. */
+  private readonly span = computed(() => this.slots() * this.slotMinutes() - this.transition());
+  /** Durée calculée, arrondie au quart d'heure supérieur et bornée à la liste proposée. */
+  protected readonly spanRounded = computed(() => Math.min(480, Math.max(60, Math.ceil(this.span() / 15) * 15)));
+  /** Tant que l'utilisateur n'a rien choisi, la durée disponible suit le programme (nombre de matchs, mi-temps, transition). */
+  protected readonly window = computed(() => (this.windowTouched() ? this.chosenWindow() : this.spanRounded()));
+  private readonly startMinutes = computed(() => {
+    const [h, m] = this.start().split(':').map(Number);
+    return (h || 0) * 60 + (m || 0);
+  });
+  protected readonly lastMatchStart = computed(() => this.startMinutes() + (this.slots() - 1) * this.slotMinutes());
+  protected readonly programEnd = computed(() => this.startMinutes() + this.span());
+
+  protected setWindow(minutes: number): void {
+    this.chosenWindow.set(minutes);
+    this.windowTouched.set(true);
+  }
+
+  protected resetWindow(): void {
+    this.windowTouched.set(false);
+  }
+
+  protected clock(minutes: number): string {
+    const t = minutes % (24 * 60);
+    return `${Math.floor(t / 60)}h${String(t % 60).padStart(2, '0')}`;
+  }
   protected readonly transition = signal(2);
   protected readonly half = signal(7);
   protected readonly error = signal('');
 
   protected readonly recommended = computed(() =>
-    recommendHalfMinutes(programFor(this.format().key), { transitionMinutes: this.transition(), windowMinutes: this.window() }),
+    recommendHalfMinutes(programFor(this.format().key), { transitionMinutes: this.transition(), windowMinutes: this.windowTouched() ? this.window() : 100_000 }),
   );
   protected readonly canCreate = computed(
     () => this.name().trim() !== '' && this.teams().every((t) => t.name.trim() !== ''),

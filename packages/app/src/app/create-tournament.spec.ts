@@ -89,6 +89,38 @@ describe('Nouveau tournoi : calendrier', () => {
     expect(c['chosenCount']()).toBe(2);
   });
 
+  it('la durée proposée suit le programme : nombre de créneaux, mi-temps et transition', () => {
+    const c = setup();
+    c['setFormat']('open-8-1t');
+    c['start'].set('09:45');
+    const slots = c['slots']();
+    const half = c['half']();
+    expect(c['slotMinutes']()).toBe(2 * half + 2);
+    expect(c['lastMatchStart']()).toBe(9 * 60 + 45 + (slots - 1) * (2 * half + 2));
+    expect(c['programEnd']()).toBe(9 * 60 + 45 + slots * (2 * half + 2) - 2);
+    expect(c['windowTouched']()).toBe(false);
+    // durée disponible = durée du programme arrondie au quart d'heure supérieur, et non plus 3 h 30 fixes
+    expect(c['window']()).toBe(Math.ceil((slots * (2 * half + 2) - 2) / 15) * 15);
+  });
+
+  it("un petit format n'annonce plus 3 h 30 : durée proposée = durée du programme", () => {
+    const c = setup();
+    c['setFormat']('open-4');
+    c['start'].set('09:45');
+    expect(c['window']()).toBeLessThan(210);
+    expect(c['programEnd']()).toBeLessThanOrEqual(9 * 60 + 45 + c['window']());
+  });
+
+  it('un choix manuel de la durée est gardé, et on peut revenir à la durée calculée', () => {
+    const c = setup();
+    c['setWindow'](240);
+    expect(c['window']()).toBe(240);
+    c['transition'].set(3);
+    expect(c['window']()).toBe(240);
+    c['resetWindow']();
+    expect(c['window']()).toBe(c['spanRounded']());
+  });
+
   it('une féria n\'a pas de catégorie et ne propose que les formats de féria', () => {
     const c = setup();
     c['setCalendarDate']('s1|feria|3');
@@ -166,9 +198,9 @@ describe('heure de fin du tournoi', () => {
   it("ajoute la durée disponible à l'heure du premier match", () => {
     const c = setup() as unknown as Record<string, any>;
     c['start'].set('09:45');
-    c['window'].set(180);
+    c['setWindow'](180);
     expect(c['endTime']()).toBe('12h45');
-    c['window'].set(255);
+    c['setWindow'](255);
     expect(c['endTime']()).toBe('14h00');
   });
 });
