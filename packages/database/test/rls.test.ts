@@ -433,3 +433,15 @@ describe('feuilles de match', () => {
     await rejected(MANAGER, insert(), [tournamentId, teamId]);
   });
 });
+
+describe('migration des feuilles de match relançable', () => {
+  it("peut être rejouée sans erreur, sur une table déjà créée sans arbitres ni entraîneur", async () => {
+    const file = readFileSync(join(MIGRATIONS, '20261209090000_match_sheets.sql'), 'utf8');
+    await db.exec(file);
+    await db.exec('alter table public.match_sheets drop column referees, drop column coach');
+    await db.exec(file);
+    const cols = await db.query<{ column_name: string }>("select column_name from information_schema.columns where table_name = 'match_sheets' and column_name in ('referees', 'coach')");
+    expect(cols.rows).toHaveLength(2);
+    expect((await db.query<{ count: number }>("select count(*)::int as count from pg_policies where tablename = 'match_sheets'")).rows[0]!.count).toBe(4);
+  });
+});
