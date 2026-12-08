@@ -17,8 +17,8 @@ La clé publique (« publishable ») sert côté application ; elle est faite po
 | `tournaments` | tournoi créé à l'attribution d'une date à un club : jour et demi-journée dans le week-end (modifiables), catégorie (open, finale) ou toutes (féria), format, horaires, inscriptions, publication |
 | `regional_rankings` | classement régional par saison et par catégorie, recalculé après chaque tournoi open |
 | `user_roles` | rôles : `admin` (global), `organizer` et `scorer` (par tournoi) |
-| `teams` | équipes, créées par leur responsable (`manager_id`) ; elles durent d'une saison à l'autre |
-| `registrations` | inscription d'une équipe à un tournoi ; l'heure est fixée par le serveur et ne change jamais |
+| `teams` | équipes : un nom, une catégorie et le club porteur (qui fournit le code club) ; un club a une équipe par catégorie, avec des noms différents ; créées par leur responsable (`manager_id`), elles durent d'une saison à l'autre |
+| `registrations` | inscription d'une équipe à un tournoi ; l'heure est fixée par le serveur et ne change jamais ; catégorie jouée (celle de l'équipe, modifiable par l'organisateur en féria) |
 | `tournament_events` | journal des événements (scores, forfaits…), en ajout seul |
 
 ## Calendrier d'une saison

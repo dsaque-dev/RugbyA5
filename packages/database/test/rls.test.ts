@@ -80,7 +80,7 @@ beforeEach(async () => {
   await db.query("insert into public.user_roles (user_id, role) values ($1, 'admin')", [ADMIN]);
   await db.query("insert into public.user_roles (user_id, role, tournament_id) values ($1, 'organizer', $2), ($3, 'scorer', $2)", [ORGA, tournamentId, SCORER]);
   teamId = (
-    await db.query<{ id: string }>("insert into public.teams (club_id, name, category, manager_id) values ($1, 'Les Fous', 'MIXTE', $2) returning id", [clubId, MANAGER])
+    await db.query<{ id: string }>("insert into public.teams (club_id, name, category, manager_id) values ($1, 'Les Fous', 'OPEN_M', $2) returning id", [clubId, MANAGER])
   ).rows[0]!.id;
 });
 
@@ -214,6 +214,39 @@ describe('administrateur', () => {
   });
 });
 
+describe('équipes et catégories', () => {
+  it('un club a plusieurs équipes, une par catégorie, avec des noms différents ; même nom et même catégorie refusés', async () => {
+    const t = 'insert into public.teams (club_id, name, category) values ($1, $2, $3)';
+    await as(MANAGER, t, [clubId, 'Funky Five Bears', 'OPEN_M']);
+    await as(MANAGER, t, [clubId, 'Amazones92', 'OPEN_F']);
+    await as(MANAGER, t, [clubId, 'Funky Five Family', 'MIXTE']);
+    await as(MANAGER, t, [clubId, 'Funky Five Grizzlies', 'M50']);
+    await rejected(MANAGER, t, [clubId, 'funky five bears', 'OPEN_M']);
+    await as(MANAGER, t, [clubId, 'Funky Five Bears', 'P35']);
+  });
+
+  it('un open n\'accepte que la catégorie du tournoi', async () => {
+    // tournoi D3 « Privé » : Open masculin ; une équipe mixte ne peut pas s'y inscrire
+    const mixte = (await db.query<{ id: string }>("insert into public.teams (club_id, name, category, manager_id) values ($1, 'Les Mixtes', 'MIXTE', $2) returning id", [clubId, MANAGER])).rows[0]!.id;
+    await rejected(MANAGER, 'insert into public.registrations (tournament_id, team_id) values ($1, $2)', [tournamentId, mixte]);
+    await as(MANAGER, 'insert into public.registrations (tournament_id, team_id) values ($1, $2)', [tournamentId, teamId]);
+  });
+
+  it('féria : la catégorie jouée vient de l\'équipe ; l\'organisateur peut la changer, pas le responsable', async () => {
+    const feria = (
+      await db.query<{ id: string }>(
+        "insert into public.tournaments (season_date_id, name, date, half_day, format_key, max_teams, registration_opens_at, registration_closes_at) values ($1, 'Féria', '2026-12-12', 'morning', 'feria-12', 12, now() - interval '1 day', now() + interval '1 day') returning id",
+        [feriaDateId],
+      )
+    ).rows[0]!.id;
+    await db.query("insert into public.user_roles (user_id, role, tournament_id) values ($1, 'organizer', $2)", [ORGA, feria]);
+    const rows = await as<{ category: string }>(MANAGER, "insert into public.registrations (tournament_id, team_id, category) values ($1, $2, 'OPEN_F') returning category", [feria, teamId]);
+    expect(rows[0]!.category).toBe('OPEN_M');
+    expect(await as(MANAGER, "update public.registrations set category = 'P35' where tournament_id = $1 returning id", [feria])).toHaveLength(0);
+    expect(await as(ORGA, "update public.registrations set category = 'P35' where tournament_id = $1 returning category", [feria])).toHaveLength(1);
+  });
+});
+
 describe('saisons, classement régional et candidatures', () => {
   const CLUB_REP = '00000000-0000-0000-0000-000000000006';
   const offer = "insert into public.hosting_offers (season_date_id, club_id, category, preferred_half_day) values ($1, $2, 'MIXTE', 'morning')";
@@ -256,8 +289,8 @@ describe('saisons, classement régional et candidatures', () => {
   it('finale régionale : un tournoi par catégorie sur le même week-end, au même lieu', async () => {
     const finalId = (await db.query<{ id: string }>("insert into public.season_dates (season_id, kind, round_number, weekend_start) values ($1, 'final', 1, '2027-06-12') returning id", [seasonId])).rows[0]!.id;
     const t = "insert into public.tournaments (season_date_id, category, name, date, half_day, format_key, max_teams, host_club_id) values ($1, $2, 'Finale', '2027-06-12', 'morning', 'open-8-1t', 8, $3)";
-    for (const c of ['OPEN_M', 'P35', 'MIXTE', 'M35', 'OPEN_F']) await as(ADMIN, t, [finalId, c, clubId]);
-    expect(await db.query('select * from public.tournaments where season_date_id = $1', [finalId]).then((r) => r.rows)).toHaveLength(5);
+    for (const c of ['OPEN_M', 'P35', 'MIXTE', 'M35', 'M50', 'OPEN_F']) await as(ADMIN, t, [finalId, c, clubId]);
+    expect(await db.query('select * from public.tournaments where season_date_id = $1', [finalId]).then((r) => r.rows)).toHaveLength(6);
   });
 
   it('un représentant de club propose d\'accueillir un tournoi avant la date limite', async () => {

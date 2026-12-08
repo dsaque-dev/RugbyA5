@@ -68,7 +68,7 @@ create table public.tournaments (
   id uuid primary key default gen_random_uuid(),
   season_date_id uuid not null references public.season_dates (id),
   /** Open et finale : une catégorie par tournoi ; féria : toutes les catégories ensemble (vide). */
-  category text check (category in ('OPEN_M', 'P35', 'MIXTE', 'M35', 'OPEN_F')),
+  category text check (category in ('OPEN_M', 'P35', 'MIXTE', 'M35', 'M50', 'OPEN_F')),
   name text not null,
   /** Jour (samedi ou dimanche du week-end de la date) et demi-journée. */
   date date not null,
@@ -140,14 +140,17 @@ $$;
 -- ---------------------------------------------------------------------------
 -- Équipes (créées par leur responsable)
 -- ---------------------------------------------------------------------------
+/** Une équipe : un nom, une catégorie et le club porteur (qui fournit le code club). Un club a plusieurs équipes, une par catégorie. */
 create table public.teams (
   id uuid primary key default gen_random_uuid(),
   club_id uuid not null references public.clubs (id),
   name text not null check (length(trim(name)) > 0),
-  category text not null check (category in ('OPEN_M', 'P35', 'MIXTE', 'M35', 'OPEN_F')),
+  category text not null check (category in ('OPEN_M', 'P35', 'MIXTE', 'M35', 'M50', 'OPEN_F')),
   manager_id uuid not null default auth.uid() references public.profiles (id),
   created_at timestamptz not null default now()
 );
+
+create unique index teams_unique_name on public.teams (club_id, category, lower(name));
 
 create function public.teams_guard() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -168,7 +171,7 @@ create trigger teams_guard before update on public.teams
 create table public.regional_rankings (
   id uuid primary key default gen_random_uuid(),
   season_id uuid not null references public.seasons (id) on delete cascade,
-  category text not null check (category in ('OPEN_M', 'P35', 'MIXTE', 'M35', 'OPEN_F')),
+  category text not null check (category in ('OPEN_M', 'P35', 'MIXTE', 'M35', 'M50', 'OPEN_F')),
   team_id uuid not null references public.teams (id) on delete cascade,
   rank int not null check (rank > 0),
   points numeric not null default 0,
@@ -197,7 +200,7 @@ create table public.hosting_offers (
   season_date_id uuid not null references public.season_dates (id) on delete cascade,
   club_id uuid not null references public.clubs (id) on delete cascade,
   /** Catégorie proposée (open et finale) ; vide pour une féria. */
-  category text check (category in ('OPEN_M', 'P35', 'MIXTE', 'M35', 'OPEN_F')),
+  category text check (category in ('OPEN_M', 'P35', 'MIXTE', 'M35', 'M50', 'OPEN_F')),
   /** Demi-journée souhaitée : l'administrateur la fixe à l'attribution. */
   preferred_half_day text check (preferred_half_day in ('morning', 'afternoon')),
   note text not null default '',
@@ -228,6 +231,8 @@ create table public.registrations (
   id uuid primary key default gen_random_uuid(),
   tournament_id uuid not null references public.tournaments (id) on delete cascade,
   team_id uuid not null references public.teams (id) on delete cascade,
+  /** Catégorie jouée ce jour-là : celle de l'équipe, modifiable par l'organisateur en féria (ex. équipe mixte sans ses deux joueuses). */
+  category text not null check (category in ('OPEN_M', 'P35', 'MIXTE', 'M35', 'M50', 'OPEN_F')),
   registered_at timestamptz not null default clock_timestamp(),
   status text not null default 'registered' check (status in ('registered', 'accepted', 'waiting', 'declined')),
   unique (tournament_id, team_id)
@@ -235,15 +240,28 @@ create table public.registrations (
 
 create function public.registrations_guard() returns trigger
 language plpgsql security definer set search_path = '' as $$
+declare
+  team_category text;
+  t_category text;
+  t_kind text;
 begin
   if tg_op = 'INSERT' then
     new.registered_at := clock_timestamp();
+    select category into team_category from public.teams where id = new.team_id;
+    new.category := team_category;
   else
     if new.registered_at is distinct from old.registered_at
        or new.tournament_id is distinct from old.tournament_id
        or new.team_id is distinct from old.team_id then
       raise exception 'Heure, tournoi et équipe d''une inscription ne sont pas modifiables';
     end if;
+  end if;
+  -- Open et finale : la catégorie jouée est celle du tournoi. Féria : toutes catégories acceptées.
+  select t.category, d.kind into t_category, t_kind
+  from public.tournaments t join public.season_dates d on d.id = t.season_date_id
+  where t.id = new.tournament_id;
+  if t_kind <> 'feria' and new.category is distinct from t_category then
+    raise exception 'Ce tournoi est réservé à la catégorie %', t_category;
   end if;
   return new;
 end $$;

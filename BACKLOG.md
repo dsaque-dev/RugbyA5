@@ -36,6 +36,7 @@ Réalisé : moteur de règles, formats de la ligue en données, validateur de pr
 ## Questions pour la ligue
 
 Règles
+- Catégories : l'open compte-t-il bien six catégories (open masculin, open féminin, masculin +35, mixte, mixte +35, mixte +50) ? La féria n'a pas de +50 pour l'instant.
 - Grille féria : l'équipe de la catégorie au niveau le plus élevé reçoit-elle bien l'écart en essais ? Masculin +35 et mixte +35 sont-ils les niveaux 1 et 3 ?
 - Existe-t-il un classement par catégorie en féria, en plus du classement général ?
 - Égalité parfaite dans une poule (points, différence d'essais, essais marqués) : quelle règle ?
