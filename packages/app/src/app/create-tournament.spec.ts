@@ -139,3 +139,14 @@ describe('Nouveau tournoi : calendrier', () => {
     expect(c['chosenCount']()).toBe(1);
   });
 });
+
+describe('heure de fin du tournoi', () => {
+  it("ajoute la durée disponible à l'heure du premier match", () => {
+    const c = setup() as unknown as Record<string, any>;
+    c['start'].set('09:45');
+    c['window'].set(180);
+    expect(c['endTime']()).toBe('12h45');
+    c['window'].set(255);
+    expect(c['endTime']()).toBe('14h00');
+  });
+});
