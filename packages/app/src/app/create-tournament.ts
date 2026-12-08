@@ -60,6 +60,23 @@ interface TeamRow {
       </label>
       @if (format().note) { <p class="muted">{{ format().note }}</p> }
 
+      @if (candidates().length > 0) {
+        <h3>Équipes inscrites</h3>
+        <p class="muted">
+          {{ chosenCount() }} sélectionnée(s). Coche les équipes du tournoi : leurs informations remplissent la liste ci-dessous
+          et le format s'adapte au nombre d'équipes.
+        </p>
+        @for (c of candidates(); track c.team.id) {
+          <label class="inline">
+            <input type="checkbox" [checked]="chosen().has(c.team.id)" (change)="toggle(c.team.id)" />
+            {{ c.team.name }} <span class="muted">({{ c.team.club.name }}{{ c.registered ? ' · inscrite' : ' · non inscrite' }})</span>
+          </label>
+        }
+        @if (chosenCount() > 0 && !formatFits()) {
+          <p class="warn">Aucun format de {{ chosenCount() }} équipes : le format choisi en prévoit {{ format().teams }}.</p>
+        }
+      }
+
       <h3>Équipes ({{ format().teams }})</h3>
       @for (t of teams(); track $index) {
         <div class="team">
@@ -119,6 +136,7 @@ export class CreateTournament {
   protected readonly kind = signal<'' | 'open' | 'feria'>('');
   protected readonly dateId = signal('');
   protected readonly nameTouched = signal(false);
+  protected readonly chosen = signal<ReadonlySet<string>>(new Set());
   private readonly acc = inject(AccountService);
 
   /** Dates du calendrier de la saison, filtrées par type quand il est choisi. */
@@ -128,8 +146,29 @@ export class CreateTournament {
       .flatMap((s) => s.season_dates.map((d) => ({ ...d, id: `${s.id}|${d.kind}|${d.round_number}`, season: s.label })))
       .filter((d) => d.kind !== 'final' && (!this.kind() || d.kind === this.kind()))
       .sort((a, b) => a.weekend_start.localeCompare(b.weekend_start))
-      .map((d) => ({ id: d.id, kind: d.kind, saturday: d.weekend_start, label: dateLabel(d.kind, d.round_number), weekend: frWeekend(d.weekend_start) })),
+      .map((d) => ({ id: d.id, kind: d.kind, round: d.round_number, saturday: d.weekend_start, label: dateLabel(d.kind, d.round_number), weekend: frWeekend(d.weekend_start) })),
   );
+  /** Tournoi du calendrier déjà attribué en base (même date et même catégorie), s'il existe. */
+  private readonly linked = computed(() => {
+    const d = this.calendar().find((x) => x.id === this.dateId());
+    if (!d) return undefined;
+    return this.acc.tournaments().find((t) => t.season_dates.kind === d.kind && t.season_dates.round_number === d.round && (d.kind === 'feria' || t.category === (this.category() || null)));
+  });
+
+  /** Équipes qu'on peut retenir : d'abord les inscrites, puis les autres équipes de la catégorie. */
+  protected readonly candidates = computed(() => {
+    const t = this.linked();
+    const feria = this.kind() === 'feria' || this.format().feria;
+    if (!t && !(this.category() && !feria)) return [];
+    const regs = t ? this.acc.registrations().filter((r) => r.tournament_id === t.id && (r.status === 'registered' || r.status === 'accepted')) : [];
+    const registeredIds = new Set(regs.map((r) => r.team_id));
+    const teams = this.acc.teams().filter((team) => registeredIds.has(team.id) || (!feria && team.category === this.category()));
+    return teams
+      .map((team) => ({ team, registered: registeredIds.has(team.id), category: regs.find((r) => r.team_id === team.id)?.category ?? team.category }))
+      .sort((a, b) => Number(b.registered) - Number(a.registered) || a.team.name.localeCompare(b.team.name));
+  });
+  protected readonly chosenCount = computed(() => this.candidates().filter((c) => this.chosen().has(c.team.id)).length);
+  protected readonly formatFits = computed(() => this.chosenCount() === this.format().teams);
   private readonly picked = computed(() => this.calendar().find((d) => d.id === this.dateId()));
   protected readonly weekendMin = computed(() => this.picked()?.saturday ?? null);
   protected readonly weekendMax = computed(() => {
@@ -163,6 +202,38 @@ export class CreateTournament {
   protected setCategory(code: string): void {
     this.category.set(code);
     this.suggestName();
+    this.preselect();
+  }
+
+  /** Retient d'office les équipes inscrites au tournoi choisi. */
+  private preselect(): void {
+    this.chosen.set(new Set(this.candidates().filter((c) => c.registered).map((c) => c.team.id)));
+    this.fillTeams();
+  }
+
+  protected toggle(teamId: string): void {
+    const next = new Set(this.chosen());
+    if (next.has(teamId)) next.delete(teamId);
+    else next.add(teamId);
+    this.chosen.set(next);
+    this.fillTeams();
+  }
+
+  /** Remplit la liste des équipes avec les équipes retenues et choisit le format qui correspond à leur nombre. */
+  private fillTeams(): void {
+    const picked = this.candidates().filter((c) => this.chosen().has(c.team.id));
+    if (picked.length === 0) return;
+    const fit = this.availableFormats().filter((f) => f.teams === picked.length).sort((a, b) => Number(b.confirmed) - Number(a.confirmed))[0];
+    if (fit && fit.key !== this.format().key) this.setFormat(fit.key);
+    const rows: TeamRow[] = picked.map((c) => ({
+      name: c.team.name,
+      club: c.team.club.name,
+      clubCode: c.team.club.code,
+      category: (c.category === 'M50' ? 'MIXTE' : c.category) as CategoryCode,
+      rank: '',
+    }));
+    const size = Math.max(this.format().teams, rows.length);
+    this.teams.set([...rows, ...this.blank(size - rows.length)]);
   }
 
   protected editName(value: string): void {
@@ -185,6 +256,7 @@ export class CreateTournament {
     const list = this.availableFormats();
     if (!list.some((f) => f.key === this.format().key) && list[0]) this.setFormat(list[0].key);
     this.suggestName();
+    this.preselect();
   }
 
   protected setCalendarDate(id: string): void {
@@ -195,6 +267,7 @@ export class CreateTournament {
       this.date.set(this.weekendMax() ?? d.saturday);
     }
     this.suggestName();
+    this.preselect();
   }
 
   protected val(e: Event): string {
