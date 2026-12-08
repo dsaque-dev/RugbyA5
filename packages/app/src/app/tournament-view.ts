@@ -24,9 +24,9 @@ const STATUS_LABEL: Record<MatchState['status'], string> = {
         <h2>{{ t.name }} <small>{{ t.date }}</small></h2>
         @if (t.category) { <p class="muted">{{ categoryLabel(t.category) }}</p> }
         <nav class="tabs">
+          <button type="button" [class.active]="tab() === 'programme'" (click)="tab.set('programme')">Programme</button>
           <button type="button" [class.active]="tab() === 'matchs'" (click)="tab.set('matchs')">Matchs</button>
           <button type="button" [class.active]="tab() === 'classements'" (click)="tab.set('classements')">Classements</button>
-          <button type="button" [class.active]="tab() === 'programme'" (click)="tab.set('programme')">Programme</button>
         </nav>
 
         @for (w of svc.state()?.warnings ?? []; track w) { <p class="warn">{{ w }}</p> }
@@ -128,7 +128,7 @@ export class TournamentView {
   }
 
   protected readonly svc = inject(TournamentService);
-  protected readonly tab = signal<'matchs' | 'classements' | 'programme'>('matchs');
+  protected readonly tab = signal<'programme' | 'matchs' | 'classements'>('programme');
 
   protected readonly slots = computed(() => {
     const by = new Map<number, MatchState[]>();
