@@ -3,7 +3,7 @@
 -- Remplie par le responsable d'équipe avant le tournoi, vérifiée par le club organisateur.
 -- Données personnelles (noms, licences) : jamais publiques.
 -- ---------------------------------------------------------------------------
-create table public.match_sheets (
+create table if not exists public.match_sheets (
   id uuid primary key default gen_random_uuid(),
   tournament_id uuid not null references public.tournaments (id) on delete cascade,
   team_id uuid not null references public.teams (id) on delete cascade,
@@ -20,8 +20,12 @@ create table public.match_sheets (
   unique (tournament_id, team_id)
 );
 
+-- Relançable : une première version de la table n'avait que les joueurs.
+alter table public.match_sheets add column if not exists referees jsonb not null default '[]' check (jsonb_typeof(referees) = 'array');
+alter table public.match_sheets add column if not exists coach jsonb not null default '{}' check (jsonb_typeof(coach) = 'object');
+
 /** Date de mise à jour automatique ; qui a vérifié et quand, fixé par le serveur. */
-create function public.match_sheets_guard() returns trigger
+create or replace function public.match_sheets_guard() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   new.updated_at := now();
@@ -40,11 +44,12 @@ begin
   return new;
 end $$;
 
+drop trigger if exists match_sheets_guard on public.match_sheets;
 create trigger match_sheets_guard before insert or update on public.match_sheets
   for each row execute function public.match_sheets_guard();
 
 /** L'équipe est inscrite (ou acceptée) à ce tournoi. */
-create function public.team_registered(t uuid, team uuid) returns boolean
+create or replace function public.team_registered(t uuid, team uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.registrations where tournament_id = t and team_id = team and status in ('registered', 'accepted'))
 $$;
@@ -52,10 +57,12 @@ $$;
 alter table public.match_sheets enable row level security;
 
 -- Lecture : le responsable de l'équipe, l'administrateur, l'organisateur et la table de marque du tournoi.
+drop policy if exists sheets_select on public.match_sheets;
 create policy sheets_select on public.match_sheets for select to authenticated
   using (public.is_admin() or public.has_tournament_role(tournament_id, array['organizer', 'scorer']) or public.is_team_manager(team_id));
 
 -- Le responsable crée la feuille d'une équipe inscrite (brouillon ou envoyée, jamais vérifiée) ; l'organisateur peut aussi la créer.
+drop policy if exists sheets_insert on public.match_sheets;
 create policy sheets_insert on public.match_sheets for insert to authenticated
   with check (
     public.is_admin() or public.has_tournament_role(tournament_id, array['organizer'])
@@ -63,10 +70,12 @@ create policy sheets_insert on public.match_sheets for insert to authenticated
   );
 
 -- Le responsable modifie tant que la feuille n'est pas vérifiée ; l'organisateur corrige, vérifie ou rouvre la feuille.
+drop policy if exists sheets_update on public.match_sheets;
 create policy sheets_update on public.match_sheets for update to authenticated
   using (public.is_admin() or public.has_tournament_role(tournament_id, array['organizer']) or (public.is_team_manager(team_id) and status <> 'verified'))
   with check (public.is_admin() or public.has_tournament_role(tournament_id, array['organizer']) or (public.is_team_manager(team_id) and status <> 'verified'));
 
+drop policy if exists sheets_delete on public.match_sheets;
 create policy sheets_delete on public.match_sheets for delete to authenticated
   using (public.is_admin() or public.has_tournament_role(tournament_id, array['organizer']));
 
