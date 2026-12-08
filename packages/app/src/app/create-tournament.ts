@@ -115,7 +115,7 @@ interface TeamRow {
 
       <h3>Horaires</h3>
       <label>Premier match <input type="time" [value]="start()" (input)="start.set(val($event))" /></label>
-      <label>Durée disponible{{ windowTouched() ? '' : ' (proposée d\'après le programme)' }}
+      <label>Durée disponible@if (!windowTouched()) { <span class="muted">(proposée d'après le programme)</span> }
         <select (change)="setWindow(+val($event))">
           @for (w of windows; track w) { <option [value]="w" [selected]="w === window()">{{ hours(w) }}</option> }
         </select>
