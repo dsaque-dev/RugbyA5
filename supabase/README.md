@@ -69,3 +69,7 @@ L'application se connecte avec un lien magique envoyé par e-mail. Dans Supabase
 - **Redirect URLs** : y ajouter la même adresse (avec `/**` à la fin).
 
 L'envoi d'e-mails par défaut de Supabase est limité à quelques messages par heure. Pour la mise en service, brancher un service d'envoi (SMTP) dans **Authentication → Emails**.
+
+## Données de la saison 2026/2027
+
+`supabase/seed/saison_2026_2027.sql` crée la saison, ses 17 dates (10 opens, 6 férias, la finale), les clubs organisateurs et les 61 tournois attribués d'après le tableau de la ligue (mise à jour du 17/11/2026). À lancer une fois dans le SQL Editor, après la migration ; il peut être relancé sans créer de doublon. Les codes club commencent par `PROV-` : à remplacer par les vrais codes dans la table `clubs`.
