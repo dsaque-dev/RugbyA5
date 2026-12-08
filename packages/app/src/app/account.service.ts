@@ -52,6 +52,7 @@ export interface HostingOffer {
   season_date_id: string;
   club_id: string;
   category: string | null;
+  preferred_day: 'saturday' | 'sunday' | null;
   preferred_half_day: 'morning' | 'afternoon' | null;
   note: string;
   status: 'proposed' | 'accepted' | 'declined';
@@ -191,7 +192,7 @@ export class AccountService {
     this.tournaments.set((tournaments.data ?? []) as unknown as TournamentRow[]);
     const registrations = await this.client.from('registrations').select('id, tournament_id, team_id, category, status');
     this.registrations.set((registrations.data ?? []) as Registration[]);
-    const offers = await this.client.from('hosting_offers').select('id, season_date_id, club_id, category, preferred_half_day, note, status, proposed_by, clubs(name)').order('created_at');
+    const offers = await this.client.from('hosting_offers').select('id, season_date_id, club_id, category, preferred_day, preferred_half_day, note, status, proposed_by, clubs(name)').order('created_at');
     this.offers.set((offers.data ?? []) as unknown as HostingOffer[]);
     const members = await this.client.from('club_members').select('user_id, club_id, profiles(email, display_name)');
     this.members.set((members.data ?? []) as unknown as ClubMember[]);
@@ -337,7 +338,7 @@ export class AccountService {
   }
 
   /** Représentant : propose son club pour accueillir une date. */
-  async proposeOffer(offer: { club_id: string; season_date_id: string; category: string | null; preferred_half_day: 'morning' | 'afternoon' | null; note: string }): Promise<string | null> {
+  async proposeOffer(offer: { club_id: string; season_date_id: string; category: string | null; preferred_day: 'saturday' | 'sunday' | null; preferred_half_day: 'morning' | 'afternoon' | null; note: string }): Promise<string | null> {
     const { error } = await this.client.from('hosting_offers').insert({ ...offer, note: offer.note.trim() });
     if (error) return error.message.includes('row-level security') ? 'Les candidatures sont closes (ou ton club ne t\'est pas rattaché).' : error.message;
     await this.refresh();

@@ -39,3 +39,11 @@ export function defaultFormat(kind: string): { format_key: string; max_teams: nu
 export function offersOpen(closeOn: string | null, today: string): boolean {
   return closeOn !== null && closeOn >= today;
 }
+
+/** Souhait d'une candidature : « Dimanche matin », « Samedi », « Après-midi » ou « — ». */
+export function wishLabel(day: string | null, half: string | null): string {
+  const d = day === 'saturday' ? 'Samedi' : day === 'sunday' ? 'Dimanche' : '';
+  const h = half === 'morning' ? 'matin' : half === 'afternoon' ? 'après-midi' : '';
+  if (d && h) return `${d} ${h}`;
+  return d || (h ? h[0]!.toUpperCase() + h.slice(1) : '—');
+}

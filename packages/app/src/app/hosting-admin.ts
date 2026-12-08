@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { AccountService, TEAM_CATEGORIES, type HostingOffer } from './account.service';
-import { existingTournament } from './hosting';
+import { existingTournament, wishLabel } from './hosting';
 import { dateLabel, frWeekend } from './season-calendar';
 
 /** Administrateur : candidatures par date, attribution des tournois, représentants des clubs. */
@@ -28,10 +28,10 @@ import { dateLabel, frWeekend } from './season-calendar';
               <tr>
                 <td>@if (first) { {{ row.title }}<br /><span class="muted">{{ row.host ? 'Accueilli par ' + row.host : 'Pas de club' }}</span> }</td>
                 <td>{{ o.clubs?.name }}<br /><span class="muted">{{ o.note }}</span></td>
-                <td>{{ o.preferred_half_day === 'morning' ? 'Matin' : o.preferred_half_day === 'afternoon' ? 'Après-midi' : '—' }}<br /><span class="muted">{{ statusLabel(o.status) }}</span></td>
+                <td>{{ wish(o) }}<br /><span class="muted">{{ statusLabel(o.status) }}</span></td>
                 <td class="actions">
                   @if (o.status === 'proposed') {
-                    <select (change)="day.set(dayOf($event))"><option value="sunday">Dimanche</option><option value="saturday" [selected]="day() === 'saturday'">Samedi</option></select>
+                    <select (change)="day.set(dayOf($event))"><option value="">{{ o.preferred_day ? 'Souhait' : 'Dimanche' }}</option><option value="sunday">Dimanche</option><option value="saturday">Samedi</option></select>
                     <select (change)="half.set(val($event))"><option value="">{{ o.preferred_half_day ? 'Souhait' : 'Matin' }}</option><option value="morning">Matin</option><option value="afternoon">Après-midi</option></select>
                     <button type="button" class="primary" (click)="accept(o)">Attribuer</button>
                     <button type="button" class="link" (click)="decline(o.id)">Refuser</button>
@@ -77,7 +77,7 @@ export class HostingAdmin {
   protected readonly acc = inject(AccountService);
   protected readonly message = signal('');
   protected readonly deadline = signal<string | null>(null);
-  protected readonly day = signal<'saturday' | 'sunday'>('sunday');
+  protected readonly day = signal<'saturday' | 'sunday' | ''>('');
   protected readonly half = signal('');
   protected readonly email = signal('');
   protected readonly clubId = signal('');
@@ -114,8 +114,13 @@ export class HostingAdmin {
     return (e.target as HTMLInputElement).value;
   }
 
-  protected dayOf(e: Event): 'saturday' | 'sunday' {
-    return this.val(e) === 'saturday' ? 'saturday' : 'sunday';
+  protected dayOf(e: Event): 'saturday' | 'sunday' | '' {
+    const v = this.val(e);
+    return v === 'saturday' || v === 'sunday' ? v : '';
+  }
+
+  protected wish(o: HostingOffer): string {
+    return wishLabel(o.preferred_day, o.preferred_half_day);
   }
 
   protected statusLabel(status: string): string {
@@ -132,7 +137,7 @@ export class HostingAdmin {
 
   protected async accept(o: HostingOffer): Promise<void> {
     const half = (this.half() || o.preferred_half_day || 'morning') as 'morning' | 'afternoon';
-    this.message.set((await this.acc.acceptOffer(o, this.day(), half)) ?? `Tournoi attribué à ${o.clubs?.name ?? 'ce club'}.`);
+    this.message.set((await this.acc.acceptOffer(o, this.day() || o.preferred_day || 'sunday', half)) ?? `Tournoi attribué à ${o.clubs?.name ?? 'ce club'}.`);
   }
 
   protected async decline(id: string): Promise<void> {

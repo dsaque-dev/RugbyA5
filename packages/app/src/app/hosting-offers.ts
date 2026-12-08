@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { AccountService, TEAM_CATEGORIES } from './account.service';
-import { offersOpen } from './hosting';
+import { offersOpen, wishLabel } from './hosting';
 import { dateLabel, frWeekend } from './season-calendar';
 
 /** Représentant d'un club : propose son club pour accueillir un tournoi et suit ses candidatures. */
@@ -14,7 +14,7 @@ import { dateLabel, frWeekend } from './season-calendar';
     } @else {
       @if (season(); as s) {
         @if (open()) {
-          <p class="muted">Saison {{ s.label }} : candidatures ouvertes jusqu'au {{ s.hosting_offers_close_on }}. L'administrateur fixe le jour et la demi-journée à l'attribution.</p>
+          <p class="muted">Saison {{ s.label }} : candidatures ouvertes jusqu'au {{ s.hosting_offers_close_on }}. Le jour et la demi-journée sont des souhaits : l'administrateur les fixe à l'attribution.</p>
           <div class="two fields">
             @if (acc.myClubs().length > 1) {
               <label>Club
@@ -37,6 +37,15 @@ import { dateLabel, frWeekend } from './season-calendar';
                 </select>
               </label>
             }
+          </div>
+          <div class="two fields">
+            <label>Jour souhaité
+              <select (change)="day.set(val($event))">
+                <option value="">Indifférent</option>
+                <option value="saturday" [selected]="day() === 'saturday'">Samedi</option>
+                <option value="sunday" [selected]="day() === 'sunday'">Dimanche</option>
+              </select>
+            </label>
             <label>Demi-journée souhaitée
               <select (change)="half.set(val($event))">
                 <option value="">Indifférent</option>
@@ -53,17 +62,18 @@ import { dateLabel, frWeekend } from './season-calendar';
       }
       <h3>Mes candidatures</h3>
       <table class="calendar clubs">
-        <thead><tr><th>Date</th><th>Club</th><th>Statut</th><th></th></tr></thead>
+        <thead><tr><th>Date</th><th>Club</th><th>Souhait</th><th>Statut</th><th></th></tr></thead>
         <tbody>
           @for (o of mine(); track o.id) {
             <tr>
               <td>{{ label(o.season_date_id) }}{{ o.category ? ' · ' + categoryName(o.category) : '' }}</td>
               <td>{{ o.clubs?.name }}</td>
+              <td>{{ wish(o) }}</td>
               <td>{{ statusLabel(o.status) }}</td>
               <td class="actions">@if (o.status === 'proposed' && open()) { <button type="button" class="link danger" (click)="withdraw(o.id)">Retirer</button> }</td>
             </tr>
           } @empty {
-            <tr><td colspan="4" class="muted">Aucune candidature.</td></tr>
+            <tr><td colspan="5" class="muted">Aucune candidature.</td></tr>
           }
         </tbody>
       </table>
@@ -77,6 +87,7 @@ export class HostingOffers {
   protected readonly clubId = signal('');
   protected readonly dateId = signal('');
   protected readonly category = signal('');
+  protected readonly day = signal('');
   protected readonly half = signal('');
   protected readonly note = signal('');
 
@@ -102,6 +113,10 @@ export class HostingOffers {
     return TEAM_CATEGORIES[code] ?? code;
   }
 
+  protected wish(o: { preferred_day: string | null; preferred_half_day: string | null }): string {
+    return wishLabel(o.preferred_day, o.preferred_half_day);
+  }
+
   protected statusLabel(status: string): string {
     return status === 'accepted' ? 'Retenue' : status === 'declined' ? 'Non retenue' : 'En attente';
   }
@@ -116,6 +131,7 @@ export class HostingOffers {
       club_id: this.club(),
       season_date_id: this.dateId(),
       category: this.needsCategory() ? this.category() : null,
+      preferred_day: (this.day() || null) as 'saturday' | 'sunday' | null,
       preferred_half_day: (this.half() || null) as 'morning' | 'afternoon' | null,
       note: this.note(),
     });
@@ -123,6 +139,8 @@ export class HostingOffers {
     if (!err) {
       this.dateId.set('');
       this.category.set('');
+      this.day.set('');
+      this.half.set('');
       this.note.set('');
     }
   }

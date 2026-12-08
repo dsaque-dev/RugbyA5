@@ -83,6 +83,7 @@ Chaque nouvelle migration (dossier `supabase/migrations/`) se colle dans le SQL 
 - `20261208170000_regional_results.sql` : totaux de départ de la ligue (`regional_base`, copiés depuis le classement après D3) et résultats de chaque open (`open_results`) ; le classement se recalcule à partir des deux.
 - `20261208190000_regional_standings_view.sql` : vue `regional_standings`, le classement du championnat avec noms d'équipes et de clubs, lisible par tous sans compte.
 - `20261208210000_profiles_email.sql` : e-mail dans le profil (rempli pour les comptes existants et les nouveaux), pour rattacher un représentant à un club.
+- `20261208230000_hosting_offers_day.sql` : jour souhaité (samedi ou dimanche) dans les candidatures.
 
 ## Classement régional après D3
 
