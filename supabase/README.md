@@ -60,3 +60,12 @@ Après avoir créé un compte dans l'application (ou dans Authentication > Users
 insert into public.user_roles (user_id, role)
 select id, 'admin' from auth.users where email = 'ton.adresse@exemple.fr';
 ```
+
+## Connexion dans l'application
+
+L'application se connecte avec un lien magique envoyé par e-mail. Dans Supabase, **Authentication → URL Configuration** :
+
+- **Site URL** : l'adresse de l'application (en essai local : `http://localhost:4200`).
+- **Redirect URLs** : y ajouter la même adresse (avec `/**` à la fin).
+
+L'envoi d'e-mails par défaut de Supabase est limité à quelques messages par heure. Pour la mise en service, brancher un service d'envoi (SMTP) dans **Authentication → Emails**.

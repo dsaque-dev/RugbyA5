@@ -1,22 +1,28 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { Account } from './account';
+import { AccountService } from './account.service';
 import { CreateTournament } from './create-tournament';
 import { TournamentService } from './tournament.service';
 import { TournamentView } from './tournament-view';
 
 @Component({
   selector: 'app-root',
-  imports: [CreateTournament, TournamentView],
+  imports: [Account, CreateTournament, TournamentView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header>
       <h1>Rugby à 5 · Tournoi</h1>
-      @if (svc.current() || creating()) {
+      @if (svc.current() || creating() || account()) {
         <button type="button" class="link" (click)="home()">← Tournois</button>
+      } @else {
+        <button type="button" class="link" (click)="account.set(true)">{{ acc.signedIn() ? 'Mon compte' : 'Connexion' }}</button>
       }
     </header>
     <main>
       @if (svc.current()) {
         <app-tournament-view />
+      } @else if (account()) {
+        <app-account />
       } @else if (creating()) {
         <app-create-tournament (created)="creating.set(false)" />
       } @else {
@@ -41,7 +47,9 @@ import { TournamentView } from './tournament-view';
 })
 export class App implements OnInit {
   protected readonly svc = inject(TournamentService);
+  protected readonly acc = inject(AccountService);
   protected readonly creating = signal(false);
+  protected readonly account = signal(false);
 
   ngOnInit(): void {
     void this.svc.refresh();
@@ -49,6 +57,7 @@ export class App implements OnInit {
 
   protected home(): void {
     this.creating.set(false);
+    this.account.set(false);
     this.svc.close();
   }
 

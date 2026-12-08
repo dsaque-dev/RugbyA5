@@ -1,0 +1,85 @@
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { AccountService, TEAM_CATEGORIES } from './account.service';
+
+@Component({
+  selector: 'app-account',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <section>
+      <h2>Mon compte</h2>
+      @if (!acc.signedIn()) {
+        <p class="muted">Connecte-toi pour inscrire tes équipes. Un lien de connexion t'est envoyé par e-mail, sans mot de passe. Le suivi des tournois sur cet appareil fonctionne sans compte.</p>
+        <label>E-mail <input type="email" [value]="email()" (input)="email.set(val($event))" placeholder="prenom@club.fr" /></label>
+        <button type="button" class="primary" [disabled]="!email().includes('@')" (click)="send()">Recevoir le lien</button>
+        @if (sent()) { <p>Lien envoyé : ouvre l'e-mail sur cet appareil et clique dessus.</p> }
+      } @else {
+        <p>Connecté : <strong>{{ acc.email() }}</strong>
+          <button type="button" class="link" (click)="acc.signOut()">Se déconnecter</button></p>
+
+        <h3>Mes équipes</h3>
+        @for (t of acc.teams(); track t.id) {
+          <div class="card static"><strong>{{ t.name }}</strong><span>{{ labels[t.category] }} · {{ t.club.name }} ({{ t.club.code }})</span></div>
+        } @empty {
+          <p class="muted">Aucune équipe pour l'instant.</p>
+        }
+
+        <h3>Nouvelle équipe</h3>
+        <label>Code club <input [value]="clubCode()" (input)="clubCode.set(val($event))" /></label>
+        <label>Nom de l'équipe <input [value]="teamName()" (input)="teamName.set(val($event))" placeholder="Funky Five Bears" /></label>
+        <label>Catégorie
+          <select (change)="category.set(val($event))">
+            @for (c of categories; track c[0]) { <option [value]="c[0]" [selected]="c[0] === category()">{{ c[1] }}</option> }
+          </select>
+        </label>
+        <button type="button" class="primary" [disabled]="!clubCode() || !teamName()" (click)="addTeam()">Créer l'équipe</button>
+
+        @if (acc.isAdmin()) {
+          <h3>Clubs (administrateur)</h3>
+          @for (c of acc.clubs(); track c.id) { <div class="muted">{{ c.code }} · {{ c.name }}</div> }
+          <label>Code <input [value]="newCode()" (input)="newCode.set(val($event))" /></label>
+          <label>Nom <input [value]="newName()" (input)="newName.set(val($event))" /></label>
+          <button type="button" class="primary" [disabled]="!newCode() || !newName()" (click)="addClub()">Ajouter le club</button>
+        }
+      }
+      @if (message()) { <p class="danger">{{ message() }}</p> }
+    </section>
+  `,
+})
+export class Account {
+  protected readonly acc = inject(AccountService);
+  protected readonly labels = TEAM_CATEGORIES;
+  protected readonly categories = Object.entries(TEAM_CATEGORIES);
+  protected readonly email = signal('');
+  protected readonly sent = signal(false);
+  protected readonly message = signal('');
+  protected readonly clubCode = signal('');
+  protected readonly teamName = signal('');
+  protected readonly category = signal('OPEN_M');
+  protected readonly newCode = signal('');
+  protected readonly newName = signal('');
+
+  protected val(e: Event): string {
+    return (e.target as HTMLInputElement).value;
+  }
+
+  protected async send(): Promise<void> {
+    const err = await this.acc.sendMagicLink(this.email(), location.origin + location.pathname);
+    this.message.set(err ?? '');
+    this.sent.set(!err);
+  }
+
+  protected async addTeam(): Promise<void> {
+    const err = await this.acc.addTeam(this.clubCode(), this.teamName(), this.category());
+    this.message.set(err ?? '');
+    if (!err) this.teamName.set('');
+  }
+
+  protected async addClub(): Promise<void> {
+    const err = await this.acc.addClub(this.newCode(), this.newName());
+    this.message.set(err ?? '');
+    if (!err) {
+      this.newCode.set('');
+      this.newName.set('');
+    }
+  }
+}

@@ -20,6 +20,7 @@
     "@angular/service-worker": "^22.3.0",
     "@rugby-a5/rules": "0.1.0",
     "@rugby-a5/tournament": "0.1.0",
+    "@supabase/supabase-js": "^2.120.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },
