@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, output, signal } 
 import { composePools, recommendHalfMinutes, seededRandom, type CategoryCode } from '@rugby-a5/rules';
 import { CATEGORY_LABELS, FORMATS, programFor, type FormatChoice } from './formats';
 import type { StoredTournament } from './storage';
+import { TEAM_CATEGORIES } from './account.service';
 import { TournamentService } from './tournament.service';
 
 interface TeamRow {
@@ -18,7 +19,7 @@ interface TeamRow {
   template: `
     <section>
       <h2>Nouveau tournoi</h2>
-      <label>Nom <input [value]="name()" (input)="name.set(val($event))" placeholder="Open masculin, Rueil" /></label>
+      <label>Nom <input [value]="name()" (input)="name.set(val($event))" placeholder="D5 Open masculin, Rueil" /></label>
       <label>Date <input type="date" [value]="date()" (input)="date.set(val($event))" /></label>
       <label>Format
         <select (change)="setFormat(val($event))">
@@ -27,6 +28,16 @@ interface TeamRow {
           }
         </select>
       </label>
+      @if (!format().feria) {
+        <label>Catégorie
+          <select (change)="setCategory(val($event))">
+            <option value="" [selected]="!category()">Choisir…</option>
+            @for (c of openCategories; track c[0]) {
+              <option [value]="c[0]" [selected]="c[0] === category()">{{ c[1] }}</option>
+            }
+          </select>
+        </label>
+      }
       @if (format().note) { <p class="muted">{{ format().note }}</p> }
 
       <h3>Équipes ({{ format().teams }})</h3>
@@ -53,7 +64,11 @@ interface TeamRow {
 
       <h3>Horaires</h3>
       <label>Premier match <input type="time" [value]="start()" (input)="start.set(val($event))" /></label>
-      <label>Durée disponible (minutes) <input type="number" min="30" [value]="window()" (input)="window.set(+val($event))" /></label>
+      <label>Durée disponible
+        <select (change)="window.set(+val($event))">
+          @for (w of windows; track w) { <option [value]="w" [selected]="w === window()">{{ hours(w) }}</option> }
+        </select>
+      </label>
       <label>Transition entre deux matchs (minutes) <input type="number" min="0" [value]="transition()" (input)="transition.set(+val($event))" /></label>
       <label>Durée d'une mi-temps (minutes)
         <input type="number" min="3" max="10" [value]="half()" (input)="half.set(+val($event))" />
@@ -77,6 +92,10 @@ export class CreateTournament {
 
   protected readonly formats = FORMATS;
   protected readonly categories = Object.entries(CATEGORY_LABELS);
+  protected readonly openCategories = Object.entries(TEAM_CATEGORIES);
+  /** Durées disponibles : de 1 h à 8 h par tranches de 15 minutes. */
+  protected readonly windows = Array.from({ length: 29 }, (_, i) => 60 + i * 15);
+  protected readonly category = signal('');
   protected readonly name = signal('');
   protected readonly date = signal(new Date().toISOString().slice(0, 10));
   protected readonly format = signal<FormatChoice>(FORMATS[1]!);
@@ -93,6 +112,18 @@ export class CreateTournament {
   protected readonly canCreate = computed(
     () => this.name().trim() !== '' && this.teams().every((t) => t.name.trim() !== ''),
   );
+
+  protected hours(minutes: number): string {
+    const m = minutes % 60;
+    return `${Math.floor(minutes / 60)} h${m ? String(m).padStart(2, '0') : ''}`;
+  }
+
+  /** Choisit la catégorie ; le nom est proposé s'il est vide ou s'il vient d'un choix précédent. */
+  protected setCategory(code: string): void {
+    const previous = TEAM_CATEGORIES[this.category()];
+    if (!this.name().trim() || this.name() === previous) this.name.set(TEAM_CATEGORIES[code] ?? '');
+    this.category.set(code);
+  }
 
   protected val(e: Event): string {
     return (e.target as HTMLInputElement).value;
@@ -135,6 +166,7 @@ export class CreateTournament {
         id: crypto.randomUUID(),
         name: this.name().trim(),
         date: this.date(),
+        ...(!f.feria && this.category() ? { category: this.category() } : {}),
         formatKey: f.key,
         assignment: { ...assignment },
         teams: rows.map((r, i) => ({

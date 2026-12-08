@@ -5,6 +5,8 @@ export interface StoredTournament {
   id: string;
   name: string;
   date: string;
+  /** Catégorie de l'open (absente en féria). */
+  category?: string;
   formatKey: string;
   assignment: Record<string, string>;
   teams: { id: string; name: string; category?: string; club?: string; clubCode?: string }[];
