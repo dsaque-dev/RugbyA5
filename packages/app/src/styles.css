@@ -71,3 +71,14 @@ h3.band { background: #4472c4; color: #fff; margin: .6rem 0 .3rem; padding: .25r
 @media (max-width: 800px) { .sheet .two { grid-template-columns: 1fr; } }
 @media print { header, nav.tabs, .no-print { display: none !important; } .sheet { font-size: 10px; } }
 .team select:first-child { grid-column: 1 / -1; }
+.tabs.cats { flex-wrap: wrap; }
+/* Feuille de programme : un tableau par terrain sur toute la largeur, colonnes de noms plus larges */
+.sheet .two.fields { grid-template-columns: 1fr; }
+.sheet-table.matches { table-layout: fixed; }
+.sheet-table.matches th:nth-child(1), .sheet-table.matches td:nth-child(1) { width: 4rem; white-space: nowrap; }
+.sheet-table.matches th:nth-child(2), .sheet-table.matches td:nth-child(2) { width: 16%; }
+.sheet-table.matches th:nth-child(3), .sheet-table.matches td:nth-child(3) { width: 5rem; white-space: nowrap; }
+.sheet-table.matches th:nth-child(4), .sheet-table.matches td:nth-child(4) { width: 3.2rem; }
+.sheet-table.matches th:nth-child(5), .sheet-table.matches td:nth-child(5),
+.sheet-table.matches th:nth-child(6), .sheet-table.matches td:nth-child(6) { width: 24%; }
+.sheet-table.matches td { overflow-wrap: anywhere; }
