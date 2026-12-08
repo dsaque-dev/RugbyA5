@@ -1,3 +1,4 @@
+import { defaultFormat, existingTournament, hostedTournamentName, weekendDay } from './hosting';
 import { roleLabels, type RoleRow } from './roles';
 import { computed, inject, Injectable, InjectionToken, signal } from '@angular/core';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
@@ -28,11 +29,12 @@ export interface Season {
   starts_on: string;
   ends_on: string;
   hosting_offers_close_on: string | null;
-  season_dates: { kind: string; round_number: number; weekend_start: string }[];
+  season_dates: { id: string; kind: string; round_number: number; weekend_start: string }[];
 }
 
 export interface TournamentRow {
   id: string;
+  season_date_id: string;
   name: string;
   category: string | null;
   date: string;
@@ -43,6 +45,25 @@ export interface TournamentRow {
   published: boolean;
   season_dates: { kind: string; round_number: number };
   clubs: { name: string } | null;
+}
+
+export interface HostingOffer {
+  id: string;
+  season_date_id: string;
+  club_id: string;
+  category: string | null;
+  preferred_half_day: 'morning' | 'afternoon' | null;
+  note: string;
+  status: 'proposed' | 'accepted' | 'declined';
+  proposed_by: string;
+  clubs: { name: string } | null;
+}
+
+/** Représentant d'un club : peut proposer le club pour accueillir un tournoi. */
+export interface ClubMember {
+  user_id: string;
+  club_id: string;
+  profiles: { email: string; display_name: string } | null;
 }
 
 export interface Registration {
@@ -114,6 +135,14 @@ export class AccountService {
     return this.standings().filter((r) => r.season_starts_on === latest).map((r) => ({ team_id: r.team_id, category: r.category, rank: r.rank }));
   });
   readonly registrations = signal<Registration[]>([]);
+  readonly offers = signal<HostingOffer[]>([]);
+  /** Représentants de club : les siens, ou tous pour l'administrateur. */
+  readonly members = signal<ClubMember[]>([]);
+  /** Clubs dont l'utilisateur est représentant. */
+  readonly myClubs = computed(() => {
+    const ids = new Set(this.members().filter((m) => m.user_id === this.userId()).map((m) => m.club_id));
+    return this.clubs().filter((c) => ids.has(c.id));
+  });
   readonly signedIn = computed(() => this.email() !== null);
 
   constructor() {
@@ -153,15 +182,19 @@ export class AccountService {
     this.teams.set(
       (teams.data ?? []).map((t) => ({ id: t.id as string, name: t.name as string, category: t.category as string, managerId: t.manager_id as string, club: t.clubs as unknown as Club })),
     );
-    const seasons = await this.client.from('seasons').select('id, label, starts_on, ends_on, hosting_offers_close_on, season_dates(kind, round_number, weekend_start)').order('starts_on', { ascending: false });
+    const seasons = await this.client.from('seasons').select('id, label, starts_on, ends_on, hosting_offers_close_on, season_dates(id, kind, round_number, weekend_start)').order('starts_on', { ascending: false });
     this.seasons.set((seasons.data ?? []) as Season[]);
     const tournaments = await this.client
       .from('tournaments')
-      .select('id, name, category, date, half_day, max_teams, registration_opens_at, registration_closes_at, published, season_dates(kind, round_number), clubs(name)')
+      .select('id, season_date_id, name, category, date, half_day, max_teams, registration_opens_at, registration_closes_at, published, season_dates(kind, round_number), clubs(name)')
       .order('date');
     this.tournaments.set((tournaments.data ?? []) as unknown as TournamentRow[]);
     const registrations = await this.client.from('registrations').select('id, tournament_id, team_id, category, status');
     this.registrations.set((registrations.data ?? []) as Registration[]);
+    const offers = await this.client.from('hosting_offers').select('id, season_date_id, club_id, category, preferred_half_day, note, status, proposed_by, clubs(name)').order('created_at');
+    this.offers.set((offers.data ?? []) as unknown as HostingOffer[]);
+    const members = await this.client.from('club_members').select('user_id, club_id, profiles(email, display_name)');
+    this.members.set((members.data ?? []) as unknown as ClubMember[]);
     const { data } = await this.client.from('user_roles').select('role, tournament_id').eq('user_id', this.userId() ?? '');
     this.roles.set((data ?? []) as RoleRow[]);
     this.isAdmin.set(this.roles().some((r) => r.role === 'admin'));
@@ -299,6 +332,89 @@ export class AccountService {
       { onConflict: 'season_id,category,team_id' },
     );
     if (up.error) return up.error.message;
+    await this.refresh();
+    return null;
+  }
+
+  /** Représentant : propose son club pour accueillir une date. */
+  async proposeOffer(offer: { club_id: string; season_date_id: string; category: string | null; preferred_half_day: 'morning' | 'afternoon' | null; note: string }): Promise<string | null> {
+    const { error } = await this.client.from('hosting_offers').insert({ ...offer, note: offer.note.trim() });
+    if (error) return error.message.includes('row-level security') ? 'Les candidatures sont closes (ou ton club ne t\'est pas rattaché).' : error.message;
+    await this.refresh();
+    return null;
+  }
+
+  /** Retire une candidature (le représentant tant qu'elle est ouverte, l'administrateur toujours). */
+  async withdrawOffer(id: string): Promise<string | null> {
+    const { error } = await this.client.from('hosting_offers').delete().eq('id', id);
+    if (error) return error.message;
+    await this.refresh();
+    return null;
+  }
+
+  async declineOffer(id: string): Promise<string | null> {
+    const { error } = await this.client.from('hosting_offers').update({ status: 'declined' }).eq('id', id);
+    if (error) return error.message;
+    await this.refresh();
+    return null;
+  }
+
+  /**
+   * Administrateur : attribue le tournoi au club candidat. Met à jour le tournoi déjà créé pour cette date et catégorie,
+   * sinon en crée un ; rend le proposant organisateur ; refuse les autres candidatures pour le même tournoi.
+   */
+  async acceptOffer(offer: HostingOffer, day: 'saturday' | 'sunday', half: 'morning' | 'afternoon'): Promise<string | null> {
+    const date = this.seasons().flatMap((s) => s.season_dates).find((d) => d.id === offer.season_date_id);
+    if (!date) return 'Date du calendrier introuvable.';
+    const when = weekendDay(date.weekend_start, day);
+    const existing = existingTournament(this.tournaments(), offer);
+    let tournamentId = existing?.id;
+    if (existing) {
+      const up = await this.client.from('tournaments').update({ host_club_id: offer.club_id, date: when, half_day: half }).eq('id', existing.id);
+      if (up.error) return up.error.message;
+    } else {
+      const created = await this.client
+        .from('tournaments')
+        .insert({ season_date_id: offer.season_date_id, category: offer.category, name: hostedTournamentName(date.kind, date.round_number, offer.category), date: when, half_day: half, host_club_id: offer.club_id, ...defaultFormat(date.kind) })
+        .select('id')
+        .single();
+      if (created.error) return created.error.message;
+      tournamentId = (created.data as { id: string }).id;
+    }
+    const role = await this.client.from('user_roles').upsert({ user_id: offer.proposed_by, role: 'organizer', tournament_id: tournamentId }, { onConflict: 'user_id,role,tournament_id', ignoreDuplicates: true });
+    if (role.error) return role.error.message;
+    const accepted = await this.client.from('hosting_offers').update({ status: 'accepted' }).eq('id', offer.id);
+    if (accepted.error) return accepted.error.message;
+    const sameCategory = offer.category === null ? 'category.is.null' : `category.eq.${offer.category}`;
+    const others = await this.client.from('hosting_offers').update({ status: 'declined' }).eq('season_date_id', offer.season_date_id).neq('id', offer.id).eq('status', 'proposed').or(sameCategory);
+    if (others.error) return others.error.message;
+    await this.refresh();
+    return null;
+  }
+
+  /** Administrateur : rattache un compte (par e-mail) à un club comme représentant. */
+  async addClubMember(email: string, clubId: string): Promise<string | null> {
+    const found = await this.client.from('profiles').select('id').ilike('email', email.trim()).limit(1);
+    if (found.error) return found.error.message;
+    const id = (found.data ?? [])[0]?.id as string | undefined;
+    if (!id) return "Aucun compte avec cet e-mail : la personne doit d'abord se connecter une fois à l'appli.";
+    const { error } = await this.client.from('club_members').insert({ user_id: id, club_id: clubId });
+    if (error) return error.code === '23505' ? 'Cette personne représente déjà ce club.' : error.message;
+    await this.refresh();
+    return null;
+  }
+
+  async removeClubMember(userId: string, clubId: string): Promise<string | null> {
+    const { error } = await this.client.from('club_members').delete().eq('user_id', userId).eq('club_id', clubId);
+    if (error) return error.message;
+    await this.refresh();
+    return null;
+  }
+
+  /** Administrateur : fixe la date limite des candidatures d'une saison. */
+  async setOffersDeadline(seasonId: string, date: string): Promise<string | null> {
+    const { error } = await this.client.from('seasons').update({ hosting_offers_close_on: date || null }).eq('id', seasonId);
+    if (error) return error.message;
     await this.refresh();
     return null;
   }
