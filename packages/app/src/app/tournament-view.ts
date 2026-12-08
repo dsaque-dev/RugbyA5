@@ -85,18 +85,22 @@ export function lowerFirst(text: string): string {
                     @if (m.homeScore !== undefined && !m.forfeit) {
                       <div class="signatures">
                         <strong>Signatures</strong>
-                        @for (r of signRoles; track r) {
-                          <div class="sign-slot">
-                            <span>{{ signLabel(m, r) }}</span>
-                            @if (svc.signatureOf(m.id, r); as sg) {
-                              <app-signature-view [signature]="sg.signature" [label]="signLabel(m, r)" />
-                              @if (m.signatures[r] === 'valid') { <span class="status played">✓ signée</span> } @else { <span class="warn">Score modifié : à signer de nouveau</span> }
-                            }
-                            @if (signing()?.matchId !== m.id || signing()?.role !== r) {
-                              <button type="button" (click)="signing.set({ matchId: m.id, role: r })">{{ svc.signatureOf(m.id, r) ? 'Refaire' : 'Signer' }}</button>
-                            }
-                          </div>
-                        }
+                        <div class="sign-grid">
+                          @for (r of signRoles; track r) {
+                            <div class="sign-slot" [class.done]="m.signatures[r] === 'valid'" [class.stale]="m.signatures[r] === 'outdated'">
+                              <span class="sign-who">{{ signLabel(m, r) }}</span>
+                              @if (svc.signatureOf(m.id, r); as sg) {
+                                <app-signature-view [signature]="sg.signature" [label]="signLabel(m, r)" />
+                                @if (m.signatures[r] === 'valid') { <span class="sign-state ok">✓ signée</span> } @else { <span class="sign-state warn">Score modifié : à signer de nouveau</span> }
+                              } @else {
+                                <span class="sign-empty">Pas encore signée</span>
+                              }
+                              @if (signing()?.matchId !== m.id || signing()?.role !== r) {
+                                <button type="button" (click)="signing.set({ matchId: m.id, role: r })">{{ svc.signatureOf(m.id, r) ? 'Refaire' : 'Signer' }}</button>
+                              }
+                            </div>
+                          }
+                        </div>
                         @if (signing()?.matchId === m.id) {
                           <app-signature-pad [label]="signLabel(m, signing()!.role)" (signed)="saveSignature(m.id, signing()!.role, $event)" (cancelled)="signing.set(null)" />
                         }
@@ -167,12 +171,13 @@ export class TournamentView {
   }
 
   protected readonly svc = inject(TournamentService);
-  protected readonly signRoles: SignRole[] = ['home', 'away', 'referee'];
+  protected readonly signRoles: SignRole[] = ['home', 'away', 'referee', 'referee2'];
   protected readonly signing = signal<{ matchId: string; role: SignRole } | null>(null);
   protected readonly signMessage = signal('');
 
   protected signLabel(m: MatchState, role: SignRole): string {
-    return role === 'referee' ? 'Arbitre' : `Capitaine ${this.svc.teamName()(role === 'home' ? m.homeId : m.awayId)}`;
+    if (role === 'referee' || role === 'referee2') return role === 'referee' ? 'Arbitre 1' : 'Arbitre 2';
+    return `Capitaine ${this.svc.teamName()(role === 'home' ? m.homeId : m.awayId)}`;
   }
 
   /** « Signé : capitaine A, arbitre » : visible de tous (repère du journal, sans le tracé). */

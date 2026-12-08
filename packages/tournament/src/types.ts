@@ -33,7 +33,8 @@ interface Base {
 
 /** Journal en ajout seul : une correction est un nouvel événement, jamais une modification. */
 /** Qui signe un match : le capitaine de l'équipe 1 (home), celui de l'équipe 2 (away), ou l'arbitre. */
-export type SignRole = 'home' | 'away' | 'referee';
+/** Signataires d'un match : les deux capitaines et les deux arbitres (« referee » = arbitre 1, « referee2 » = arbitre 2). */
+export type SignRole = 'home' | 'away' | 'referee' | 'referee2';
 
 export type TournamentEvent = Base &
   (

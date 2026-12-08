@@ -230,6 +230,17 @@ describe('signatures de match', () => {
     expect(projectTournament(setup, events).matches[0]!.signatures).toEqual({ home: 'valid', referee: 'valid' });
   });
 
+  it('le second arbitre signe à part', () => {
+    const setup = setupOf('open-4');
+    const id = projectTournament(setup, []).matches[0]!.id;
+    const events = [
+      e(1, { type: 'score_entered', matchId: id, home: 3, away: 2 }),
+      e(2, { type: 'match_signed', matchId: id, role: 'referee', home: 3, away: 2 }),
+      e(3, { type: 'match_signed', matchId: id, role: 'referee2', home: 3, away: 2 }),
+    ];
+    expect(projectTournament(setup, events).matches[0]!.signatures).toEqual({ referee: 'valid', referee2: 'valid' });
+  });
+
   it('un score modifié après la signature la rend caduque, un score effacé aussi', () => {
     const id = first().id;
     const signed = [

@@ -449,6 +449,13 @@ describe('migration des feuilles de match relançable', () => {
 describe('signatures', () => {
   const sig = "insert into public.match_signatures (tournament_id, match_id, role, strokes, width, height, score_home, score_away, signed_at, signed_by) values ($1, 'M1', 'home', '[[[1,2],[3,4]]]', 300, 120, 3, 2, now(), $2)";
 
+  it("les deux arbitres signent chacun ; un rôle inconnu est refusé", async () => {
+    await as(SCORER, sig.replace("'home'", "'referee'"), [tournamentId, SCORER]);
+    await as(SCORER, sig.replace("'home'", "'referee2'"), [tournamentId, SCORER]);
+    expect(await as(ADMIN, 'select role from public.match_signatures order by role')).toEqual([{ role: 'referee' }, { role: 'referee2' }]);
+    await rejected(SCORER, sig.replace("'home'", "'referee3'"), [tournamentId, SCORER]);
+  });
+
   it("la table de marque, l'organisateur et l'administrateur signent ; ni le public ni un tiers", async () => {
     await as(SCORER, sig, [tournamentId, SCORER]);
     await as(ORGA, "update public.match_signatures set score_home = 4 where match_id = 'M1'");
@@ -524,6 +531,14 @@ describe('lieu du tournoi', () => {
 
   it('la migration est relançable', async () => {
     const file = readFileSync(join(MIGRATIONS, '20261209170000_tournament_venue.sql'), 'utf8');
+    await db.exec(file);
+    await db.exec(file);
+  });
+});
+
+describe('migration du second arbitre', () => {
+  it('est relançable', async () => {
+    const file = readFileSync(join(MIGRATIONS, '20261209190000_signature_second_referee.sql'), 'utf8');
     await db.exec(file);
     await db.exec(file);
   });
