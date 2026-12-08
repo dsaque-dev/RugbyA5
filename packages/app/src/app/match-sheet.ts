@@ -1,7 +1,7 @@
 export interface SheetPlayer {
   last_name: string;
   first_name: string;
-  /** Numéro de licence FFR (13 chiffres, le premier donne le sexe : 1 homme, 2 femme) ou « PASS RUGBY1 ». */
+  /** Numéro de licence FFR AAAAMMS + 6 chiffres (année et mois de naissance, sexe : 1 homme, 2 femme) ou « PASS RUGBY1 ». */
   licence: string;
   /** Mineur(e) : 2 au maximum par feuille. */
   minor?: boolean;
@@ -49,11 +49,26 @@ export const isPassRugby = (licence: string): boolean => /^pass\s*rugby\s*1$/i.t
 /** 13 chiffres, ou un Pass Rugby1. */
 export const isLicence = (licence: string): boolean => /^\d{13}$/.test(normalizeLicence(licence)) || isPassRugby(licence);
 
-/** Sexe déduit du numéro de licence : 1 pour un homme, 2 pour une femme ; inconnu pour un Pass Rugby1 ou un numéro invalide. */
+/** Naissance lue dans le numéro de licence (AAAAMM) ; undefined pour un Pass Rugby1 ou un numéro invalide. */
+export function birthFromLicence(licence: string): { year: number; month: number } | undefined {
+  const n = normalizeLicence(licence);
+  if (!/^\d{13}$/.test(n)) return undefined;
+  return { year: Number(n.slice(0, 4)), month: Number(n.slice(4, 6)) };
+}
+
+/** Sexe lu dans le numéro de licence AAAAMMS + 6 chiffres : le 7e chiffre, 1 pour un homme, 2 pour une femme ; inconnu pour un Pass Rugby1 ou un numéro invalide. */
 export function sexFromLicence(licence: string): Sex | undefined {
   const n = normalizeLicence(licence);
   if (!/^\d{13}$/.test(n)) return undefined;
-  return n[0] === '1' ? 'M' : n[0] === '2' ? 'F' : undefined;
+  return n[6] === '1' ? 'M' : n[6] === '2' ? 'F' : undefined;
+}
+
+/** Numéro à 13 chiffres dont le mois (01 à 12) ou le sexe (1 ou 2) n'est pas plausible : probable faute de frappe. */
+export function licenceLooksWrong(licence: string): boolean {
+  const n = normalizeLicence(licence);
+  if (!/^\d{13}$/.test(n)) return false;
+  const month = Number(n.slice(4, 6));
+  return month < 1 || month > 12 || (n[6] !== '1' && n[6] !== '2');
 }
 
 const trim = (v: string): string => v.trim();
@@ -94,6 +109,7 @@ function personWarnings(role: string, p: { last_name: string; first_name: string
   if (!p.last_name || !p.first_name) out.push(`${role} : nom ou prénom manquant (${name(p)}).`);
   if (!p.licence) out.push(`${role} : licence manquante (${name(p)}).`);
   else if (!isLicence(p.licence)) out.push(`${role} : licence de ${name(p)} : 13 chiffres ou PASS RUGBY1 attendus.`);
+  else if (licenceLooksWrong(p.licence)) out.push(`${role} : licence de ${name(p)} : mois de naissance (5e et 6e chiffres) ou sexe (7e chiffre, 1 ou 2) incohérent.`);
   return out;
 }
 

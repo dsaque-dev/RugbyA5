@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  cleanPlayers, emptyCoach, isLicence, isPassRugby, passRugbyDeadline, sexFromLicence, sheetWarnings,
+  birthFromLicence, cleanPlayers, emptyCoach, isLicence, licenceLooksWrong, isPassRugby, passRugbyDeadline, sexFromLicence, sheetWarnings,
   type SheetData, type SheetPlayer,
 } from './match-sheet';
 
 const p = (last: string, licence: string, extra: Partial<SheetPlayer> = {}): SheetPlayer => ({ last_name: last, first_name: 'Prénom', licence, ...extra });
-const F = (n: string) => `2${n.padStart(12, '0')}`;
-const M = (n: string) => `1${n.padStart(12, '0')}`;
+/** Licence AAAAMMS + 6 chiffres : 199001 (janvier 1990), sexe 2 = femme, 1 = homme. */
+const F = (n: string) => `1990012${n.padStart(6, '0')}`;
+const M = (n: string) => `1990011${n.padStart(6, '0')}`;
 const person = (last: string, licence = M('9')) => ({ last_name: last, first_name: 'Prénom', licence });
 /** Feuille complète et correcte : 8 joueurs dont un capitaine, 2 arbitres, 1 entraîneur. */
 function ok(over: Partial<SheetData> = {}): SheetData {
@@ -28,11 +29,26 @@ describe('feuille de match : licence', () => {
     expect(isPassRugby('Pass Rugby 1')).toBe(true);
   });
 
-  it('le premier chiffre donne le sexe, sauf Pass Rugby1', () => {
-    expect(sexFromLicence('2123456789012')).toBe('F');
-    expect(sexFromLicence('1123456789012')).toBe('M');
-    expect(sexFromLicence('9123456789012')).toBeUndefined();
+  it('le 7e chiffre donne le sexe (AAAAMMS + 6 chiffres), sauf Pass Rugby1', () => {
+    expect(sexFromLicence('1990012123456')).toBe('F');
+    expect(sexFromLicence('1990011123456')).toBe('M');
+    // licences réelles de la feuille de la ligue : Habay (nov. 1998), Smela (oct. 2001) : le premier chiffre est l'année, pas le sexe
+    expect(sexFromLicence('1998111771181')).toBe('M');
+    expect(sexFromLicence('2001101692236')).toBe('M');
+    expect(sexFromLicence('1990019123456')).toBeUndefined();
     expect(sexFromLicence('PASS RUGBY1')).toBeUndefined();
+  });
+
+  it("lit l'année et le mois de naissance", () => {
+    expect(birthFromLicence('1998111771181')).toEqual({ year: 1998, month: 11 });
+    expect(birthFromLicence('2001101692236')).toEqual({ year: 2001, month: 10 });
+    expect(birthFromLicence('PASS RUGBY1')).toBeUndefined();
+  });
+
+  it('repère un mois ou un sexe incohérent', () => {
+    expect(licenceLooksWrong('1998111771181')).toBe(false);
+    expect(licenceLooksWrong('1998131771181')).toBe(true); // mois 13
+    expect(licenceLooksWrong('1998119771181')).toBe(true); // sexe 9
   });
 
   it('nettoie les lignes vides, les espaces et écrit le Pass Rugby1 de la même façon', () => {
