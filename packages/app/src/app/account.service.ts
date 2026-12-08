@@ -1,6 +1,8 @@
 import { computed, inject, Injectable, InjectionToken, signal } from '@angular/core';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { SeasonDateRow } from './season-calendar';
+import { regionalStandings, type RegionalBase } from '@rugby-a5/tournament';
+import type { RegionalOutcome } from './regional-results';
 import { SUPABASE_KEY, SUPABASE_URL } from './supabase.config';
 
 /** Catégories d'équipe (le +50 mixte n'existe pas encore dans le moteur de règles). */
@@ -223,6 +225,46 @@ export class AccountService {
   async updateTournament(id: string, fields: { registration_opens_at: string | null; registration_closes_at: string | null; published: boolean }): Promise<string | null> {
     const { error } = await this.client.from('tournaments').update(fields).eq('id', id);
     if (error) return error.message;
+    await this.refresh();
+    return null;
+  }
+
+  /**
+   * Administrateur : enregistre les résultats d'un open (remplace ceux déjà envoyés pour la même date) puis recalcule le
+   * classement régional de la catégorie : totaux de départ de la ligue + opens suivants, classés par points puis différence d'essais.
+   */
+  async publishOpenResult(outcome: RegionalOutcome): Promise<string | null> {
+    const season = this.seasons().find((s) => s.label === outcome.season);
+    if (!season) return "Saison introuvable : ouvre le tournoi connecté pour qu'elle soit chargée.";
+    if (outcome.rows.length === 0) return 'Aucune équipe de la base dans ce tournoi.';
+    const key = { season_id: season.id, category: outcome.category };
+
+    const del = await this.client.from('open_results').delete().eq('season_id', key.season_id).eq('category', key.category).eq('round_number', outcome.round);
+    if (del.error) return del.error.message;
+    const ins = await this.client.from('open_results').insert(
+      outcome.rows.map((r) => ({ ...key, round_number: outcome.round, team_id: r.teamId, place: r.place, tries_diff: r.triesDiff, tries: r.tries })),
+    );
+    if (ins.error) return ins.error.message;
+
+    const base = await this.client.from('regional_base').select('team_id, points, tries_diff, tries, participations, through_round').eq('season_id', key.season_id).eq('category', key.category);
+    if (base.error) return base.error.message;
+    const results = await this.client.from('open_results').select('round_number, team_id, place, tries_diff, tries').eq('season_id', key.season_id).eq('category', key.category);
+    if (results.error) return results.error.message;
+
+    const baseRows = (base.data ?? []) as { team_id: string; points: number; tries_diff: number; tries: number; participations: number; through_round: number }[];
+    const baseRound = Math.max(0, ...baseRows.map((b) => b.through_round));
+    const later = ((results.data ?? []) as { round_number: number; team_id: string; place: number; tries_diff: number; tries: number }[]).filter((r) => r.round_number > baseRound);
+    const rounds = [...new Set(later.map((r) => r.round_number))].sort((a, b) => a - b);
+    const standings = regionalStandings(
+      rounds.map((n) => later.filter((r) => r.round_number === n).map((r) => ({ teamId: r.team_id, place: r.place, triesDiff: r.tries_diff, tries: r.tries }))),
+      baseRows.map((b): RegionalBase => ({ teamId: b.team_id, points: Number(b.points), triesDiff: b.tries_diff, tries: b.tries, participations: b.participations })),
+    );
+    const through = Math.max(baseRound, ...rounds);
+    const up = await this.client.from('regional_rankings').upsert(
+      standings.map((s) => ({ ...key, team_id: s.teamId, rank: s.rank, points: s.points, tries_diff: s.triesDiff, tries: s.tries, participations: s.tournaments, through_round: through })),
+      { onConflict: 'season_id,category,team_id' },
+    );
+    if (up.error) return up.error.message;
     await this.refresh();
     return null;
   }

@@ -80,6 +80,7 @@ Chaque nouvelle migration (dossier `supabase/migrations/`) se colle dans le SQL 
 
 - `20261208120000_registration_cancel.sql` : un responsable d'équipe peut annuler l'inscription de son équipe tant que les inscriptions sont ouvertes.
 - `20261208150000_regional_rankings_detail.sql` : détail du classement régional (différence d'essais, essais, participations, dernière date prise en compte).
+- `20261208170000_regional_results.sql` : totaux de départ de la ligue (`regional_base`, copiés depuis le classement après D3) et résultats de chaque open (`open_results`) ; le classement se recalcule à partir des deux.
 
 ## Classement régional après D3
 

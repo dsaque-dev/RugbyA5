@@ -375,6 +375,7 @@ export class CreateTournament {
         teams: rows.map((r, i) => ({
           id: ids[i]!,
           name: r.name.trim(),
+          ...(r.teamId ? { dbTeamId: r.teamId } : {}),
           ...(f.feria ? { category: r.category } : {}),
           ...(r.club.trim() ? { club: r.club.trim() } : {}),
           ...(r.clubCode.trim() ? { clubCode: r.clubCode.trim() } : {}),

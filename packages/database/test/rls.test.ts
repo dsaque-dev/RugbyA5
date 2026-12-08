@@ -323,3 +323,16 @@ describe('saisons, classement régional et candidatures', () => {
     expect(await as(ADMIN, "update public.hosting_offers set status = 'accepted' returning id")).toHaveLength(1);
   });
 });
+
+describe('résultats des opens et classement régional', () => {
+  it('lisibles par tous, écrits seulement par l\'administrateur', async () => {
+    const sql = "insert into public.open_results (season_id, category, round_number, team_id, place, tries_diff, tries) values ($1, 'MIXTE', 5, $2, 1, 7, 12)";
+    await rejected(MANAGER, sql, [seasonId, teamId]);
+    await rejected(null, sql, [seasonId, teamId]);
+    await as(ADMIN, sql, [seasonId, teamId]);
+    expect(await as(null, 'select place from public.open_results')).toHaveLength(1);
+    await rejected(MANAGER, "insert into public.regional_base (season_id, category, team_id, through_round) values ($1, 'MIXTE', $2, 3)", [seasonId, teamId]);
+    await as(ADMIN, "insert into public.regional_base (season_id, category, team_id, points, through_round) values ($1, 'MIXTE', $2, 9, 3)", [seasonId, teamId]);
+    expect(await as(null, 'select points from public.regional_base')).toHaveLength(1);
+  });
+});
