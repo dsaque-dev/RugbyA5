@@ -27,6 +27,7 @@ let db: PGlite;
 let tournamentId: string;
 let publicTournamentId: string;
 let clubId: string;
+let seasonId: string;
 let teamId: string;
 
 /** Exécute une requête avec l'identité d'un utilisateur (null = visiteur anonyme). */
@@ -50,15 +51,22 @@ beforeEach(async () => {
 
   for (const id of [ADMIN, ORGA, SCORER, MANAGER, OTHER]) await db.query('insert into auth.users (id) values ($1)', [id]);
   clubId = (await db.query<{ id: string }>("insert into public.clubs (code, name) values ('C123', 'PUC') returning id")).rows[0]!.id;
+  seasonId = (
+    await db.query<{ id: string }>(
+      "insert into public.seasons (label, starts_on, ends_on, hosting_offers_close_on) values ('2026/2027', '2026-09-01', '2027-06-30', current_date + 30) returning id",
+    )
+  ).rows[0]!.id;
   tournamentId = (
     await db.query<{ id: string }>(
-      `insert into public.tournaments (name, date, format_key, max_teams, registration_opens_at, registration_closes_at)
-       values ('Privé', '2026-12-13', 'open-8-1t', 8, now() - interval '1 day', now() + interval '1 day') returning id`,
+      `insert into public.tournaments (season_id, kind, category, name, date, format_key, max_teams, registration_opens_at, registration_closes_at)
+       values ($1, 'open', 'OPEN_M', 'Privé', '2026-12-13', 'open-8-1t', 8, now() - interval '1 day', now() + interval '1 day') returning id`,
+      [seasonId],
     )
   ).rows[0]!.id;
   publicTournamentId = (
     await db.query<{ id: string }>(
-      "insert into public.tournaments (name, date, format_key, max_teams, published) values ('Public', '2026-12-13', 'open-4', 4, true) returning id",
+      "insert into public.tournaments (season_id, kind, category, name, date, format_key, max_teams, published) values ($1, 'open', 'MIXTE', 'Public', '2026-12-13', 'open-4', 4, true) returning id",
+      [seasonId],
     )
   ).rows[0]!.id;
   await db.query("insert into public.user_roles (user_id, role) values ($1, 'admin')", [ADMIN]);
@@ -89,9 +97,8 @@ describe('visiteur anonyme', () => {
 });
 
 describe('responsable d\'équipe', () => {
-  it('crée son équipe mais pas avec un rang régional', async () => {
+  it('crée son équipe', async () => {
     await as(OTHER, "insert into public.teams (club_id, name, category) values ($1, 'Autres', 'P35')", [clubId]);
-    await rejected(OTHER, "insert into public.teams (club_id, name, category, regional_rank) values ($1, 'Rang', 'P35', 1)", [clubId]);
   });
 
   it('ne voit que ses équipes', async () => {
@@ -99,9 +106,8 @@ describe('responsable d\'équipe', () => {
     expect(await as(OTHER, 'select * from public.teams')).toHaveLength(0);
   });
 
-  it('ne peut pas changer le rang régional, le club ni le responsable', async () => {
+  it('ne peut pas changer le club ni le responsable', async () => {
     await as(MANAGER, "update public.teams set name = 'Renommée' where id = $1", [teamId]);
-    await rejected(MANAGER, 'update public.teams set regional_rank = 1 where id = $1', [teamId]);
     await rejected(MANAGER, 'update public.teams set manager_id = $2 where id = $1', [teamId, OTHER]);
   });
 
@@ -177,15 +183,15 @@ describe('organisateur et table de marque', () => {
   it('l\'organisateur modifie son tournoi, pas celui des autres', async () => {
     expect(await as(ORGA, "update public.tournaments set published = true where id = $1 returning id", [tournamentId])).toHaveLength(1);
     expect(await as(ORGA, "update public.tournaments set name = 'x' where id = $1 returning id", [publicTournamentId])).toHaveLength(0);
-    await rejected(ORGA, "insert into public.tournaments (name, date, format_key, max_teams) values ('x', '2026-12-13', 'open-4', 4)");
+    await rejected(ORGA, "insert into public.tournaments (season_id, kind, category, name, date, format_key, max_teams) values ($1, 'open', 'OPEN_M', 'x', '2026-12-13', 'open-4', 4)", [seasonId]);
   });
 });
 
 describe('administrateur', () => {
-  it('gère clubs, tournois, rôles et rang régional', async () => {
+  it('gère clubs, saisons, tournois, rôles et classement régional', async () => {
     await as(ADMIN, "insert into public.clubs (code, name) values ('C999', 'Nouveau')");
-    await as(ADMIN, "insert into public.tournaments (name, date, format_key, max_teams) values ('Nouveau', '2026-12-20', 'open-4', 4)");
-    expect(await as(ADMIN, 'update public.teams set regional_rank = 3 returning id')).toHaveLength(1);
+    await as(ADMIN, "insert into public.tournaments (season_id, kind, name, date, format_key, max_teams) values ($1, 'feria', 'Féria', '2026-12-20', 'feria-12', 12)", [seasonId]);
+    await as(ADMIN, "insert into public.regional_rankings (season_id, category, team_id, rank, points) values ($1, 'MIXTE', $2, 3, 12)", [seasonId, teamId]);
     await as(ADMIN, "insert into public.user_roles (user_id, role, tournament_id) values ($1, 'scorer', $2)", [OTHER, tournamentId]);
     expect(await as(ADMIN, 'select * from public.teams')).toHaveLength(1);
   });
@@ -197,5 +203,49 @@ describe('administrateur', () => {
 
   it('un profil est créé à l\'inscription d\'un utilisateur', async () => {
     expect((await db.query('select * from public.profiles')).rows).toHaveLength(5);
+  });
+});
+
+describe('saisons, classement régional et candidatures', () => {
+  const CLUB_REP = '00000000-0000-0000-0000-000000000006';
+  const offer = "insert into public.hosting_offers (season_id, club_id, proposed_date, category) values ($1, $2, '2026-12-13', 'MIXTE')";
+
+  beforeEach(async () => {
+    await db.query('insert into auth.users (id) values ($1)', [CLUB_REP]);
+    await db.query('insert into public.club_members (user_id, club_id) values ($1, $2)', [CLUB_REP, clubId]);
+  });
+
+  it('saisons et classement régional sont publics, écrits par l\'administrateur seulement', async () => {
+    expect(await as(null, 'select * from public.seasons')).toHaveLength(1);
+    await as(ADMIN, "insert into public.regional_rankings (season_id, category, team_id, rank, points) values ($1, 'MIXTE', $2, 1, 20)", [seasonId, teamId]);
+    expect(await as(null, 'select * from public.regional_rankings')).toHaveLength(1);
+    await rejected(MANAGER, "insert into public.regional_rankings (season_id, category, team_id, rank) values ($1, 'MIXTE', $2, 1)", [seasonId, teamId]);
+    await rejected(MANAGER, "insert into public.seasons (label, starts_on, ends_on) values ('x', '2027-09-01', '2028-06-30')");
+  });
+
+  it('un tournoi open a une catégorie, une féria n\'en a pas', async () => {
+    await rejected(ADMIN, "insert into public.tournaments (season_id, kind, name, date, format_key, max_teams) values ($1, 'open', 'x', '2026-12-20', 'open-4', 4)", [seasonId]);
+    await rejected(ADMIN, "insert into public.tournaments (season_id, kind, category, name, date, format_key, max_teams) values ($1, 'feria', 'MIXTE', 'x', '2026-12-20', 'feria-12', 12)", [seasonId]);
+  });
+
+  it('un représentant de club propose d\'accueillir un tournoi avant la date limite', async () => {
+    await as(CLUB_REP, offer, [seasonId, clubId]);
+    expect(await as(CLUB_REP, 'select * from public.hosting_offers')).toHaveLength(1);
+    expect(await as(OTHER, 'select * from public.hosting_offers').catch(() => [])).toHaveLength(0);
+  });
+
+  it('pas de candidature après la date limite, pour un autre club, ni sans être représentant', async () => {
+    await db.query("update public.seasons set hosting_offers_close_on = current_date - 1");
+    await rejected(CLUB_REP, offer, [seasonId, clubId]);
+    await db.query("update public.seasons set hosting_offers_close_on = current_date + 5");
+    const otherClub = (await db.query<{ id: string }>("insert into public.clubs (code, name) values ('C456', 'Autre') returning id")).rows[0]!.id;
+    await rejected(CLUB_REP, offer, [seasonId, otherClub]);
+    await rejected(OTHER, offer, [seasonId, clubId]);
+  });
+
+  it('le représentant ne peut pas accepter sa propre candidature ; l\'administrateur oui', async () => {
+    await as(CLUB_REP, offer, [seasonId, clubId]);
+    expect(await as(CLUB_REP, "update public.hosting_offers set status = 'accepted' returning id")).toHaveLength(0);
+    expect(await as(ADMIN, "update public.hosting_offers set status = 'accepted' returning id")).toHaveLength(1);
   });
 });

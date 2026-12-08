@@ -32,10 +32,27 @@ create table public.clubs (
 );
 
 -- ---------------------------------------------------------------------------
+-- Saisons (2026/2027, 2027/2028…) : calendrier, classement régional et candidatures sont rattachés à une saison
+-- ---------------------------------------------------------------------------
+create table public.seasons (
+  id uuid primary key default gen_random_uuid(),
+  label text not null unique,
+  starts_on date not null,
+  ends_on date not null check (ends_on > starts_on),
+  /** Date limite des candidatures des clubs pour accueillir un tournoi (fin septembre). */
+  hosting_offers_close_on date,
+  created_at timestamptz not null default now()
+);
+
+-- ---------------------------------------------------------------------------
 -- Tournois
 -- ---------------------------------------------------------------------------
 create table public.tournaments (
   id uuid primary key default gen_random_uuid(),
+  season_id uuid not null references public.seasons (id),
+  /** open : une catégorie par tournoi ; feria : toutes les catégories ensemble. */
+  kind text not null check (kind in ('open', 'feria')),
+  category text check (category in ('OPEN_M', 'P35', 'MIXTE', 'M35', 'OPEN_F')),
   name text not null,
   date date not null,
   format_key text not null,
@@ -52,7 +69,8 @@ create table public.tournaments (
   published boolean not null default false,
   created_by uuid default auth.uid() references public.profiles (id),
   created_at timestamptz not null default now(),
-  check (registration_closes_at is null or registration_opens_at is null or registration_closes_at > registration_opens_at)
+  check (registration_closes_at is null or registration_opens_at is null or registration_closes_at > registration_opens_at),
+  check ((kind = 'open') = (category is not null))
 );
 
 -- ---------------------------------------------------------------------------
@@ -89,8 +107,6 @@ create table public.teams (
   club_id uuid not null references public.clubs (id),
   name text not null check (length(trim(name)) > 0),
   category text not null check (category in ('OPEN_M', 'P35', 'MIXTE', 'M35', 'OPEN_F')),
-  /** Rang au classement régional : fixé par l'administrateur seulement. */
-  regional_rank int check (regional_rank > 0),
   manager_id uuid not null default auth.uid() references public.profiles (id),
   created_at timestamptz not null default now()
 );
@@ -98,21 +114,68 @@ create table public.teams (
 create function public.teams_guard() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  if not public.is_admin() then
-    if tg_op = 'INSERT' and new.regional_rank is not null then
-      raise exception 'Le rang régional est fixé par l''administrateur';
-    end if;
-    if tg_op = 'UPDATE' and (new.regional_rank is distinct from old.regional_rank
-        or new.manager_id is distinct from old.manager_id
-        or new.club_id is distinct from old.club_id) then
-      raise exception 'Rang régional, responsable et club ne sont modifiables que par l''administrateur';
-    end if;
+  if tg_op = 'UPDATE' and not public.is_admin()
+     and (new.manager_id is distinct from old.manager_id or new.club_id is distinct from old.club_id) then
+    raise exception 'Le responsable et le club ne sont modifiables que par l''administrateur';
   end if;
   return new;
 end $$;
 
-create trigger teams_guard before insert or update on public.teams
+create trigger teams_guard before update on public.teams
   for each row execute function public.teams_guard();
+
+-- ---------------------------------------------------------------------------
+-- Classement régional : par saison et par catégorie, calculé après chaque tournoi open (écrit par l'administrateur)
+-- ---------------------------------------------------------------------------
+create table public.regional_rankings (
+  id uuid primary key default gen_random_uuid(),
+  season_id uuid not null references public.seasons (id) on delete cascade,
+  category text not null check (category in ('OPEN_M', 'P35', 'MIXTE', 'M35', 'OPEN_F')),
+  team_id uuid not null references public.teams (id) on delete cascade,
+  rank int not null check (rank > 0),
+  points numeric not null default 0,
+  /** Dernier tournoi pris en compte dans ce classement. */
+  after_tournament_id uuid references public.tournaments (id) on delete set null,
+  computed_at timestamptz not null default now(),
+  unique (season_id, category, team_id)
+);
+
+-- ---------------------------------------------------------------------------
+-- Représentants de clubs et candidatures pour accueillir un tournoi
+-- ---------------------------------------------------------------------------
+create table public.club_members (
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  club_id uuid not null references public.clubs (id) on delete cascade,
+  primary key (user_id, club_id)
+);
+
+create function public.is_club_member(c uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.club_members where user_id = auth.uid() and club_id = c)
+$$;
+
+create table public.hosting_offers (
+  id uuid primary key default gen_random_uuid(),
+  season_id uuid not null references public.seasons (id) on delete cascade,
+  club_id uuid not null references public.clubs (id) on delete cascade,
+  proposed_date date not null,
+  /** Catégorie souhaitée, ou féria si vide. */
+  category text check (category in ('OPEN_M', 'P35', 'MIXTE', 'M35', 'OPEN_F')),
+  kind text not null default 'open' check (kind in ('open', 'feria')),
+  note text not null default '',
+  status text not null default 'proposed' check (status in ('proposed', 'accepted', 'declined')),
+  proposed_by uuid not null default auth.uid() references public.profiles (id),
+  created_at timestamptz not null default now()
+);
+
+/** Les candidatures sont ouvertes jusqu'à la date limite de la saison (fin septembre). */
+create function public.hosting_offers_open(s uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.seasons
+    where id = s and hosting_offers_close_on is not null and hosting_offers_close_on >= current_date
+  )
+$$;
 
 /** Fonctions d'aide pour les règles croisées (évitent les boucles entre règles de deux tables). */
 create function public.is_team_manager(team uuid) returns boolean
@@ -188,6 +251,10 @@ create index tournament_events_by_tournament on public.tournament_events (tourna
 -- ===========================================================================
 alter table public.profiles enable row level security;
 alter table public.clubs enable row level security;
+alter table public.seasons enable row level security;
+alter table public.regional_rankings enable row level security;
+alter table public.club_members enable row level security;
+alter table public.hosting_offers enable row level security;
 alter table public.tournaments enable row level security;
 alter table public.user_roles enable row level security;
 alter table public.teams enable row level security;
@@ -204,6 +271,33 @@ create policy profiles_update on public.profiles for update to authenticated
 create policy clubs_select on public.clubs for select to anon, authenticated using (true);
 create policy clubs_admin on public.clubs for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
+
+-- Saisons et classement régional : lisibles par tous, écrits par l'administrateur.
+create policy seasons_select on public.seasons for select to anon, authenticated using (true);
+create policy seasons_admin on public.seasons for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+create policy rankings_select on public.regional_rankings for select to anon, authenticated using (true);
+create policy rankings_admin on public.regional_rankings for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+-- Représentants de clubs : gérés par l'administrateur ; chacun voit ses appartenances.
+create policy club_members_select on public.club_members for select to authenticated
+  using (user_id = auth.uid() or public.is_admin());
+create policy club_members_admin on public.club_members for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+-- Candidatures : un représentant propose pour son club avant la date limite ; l'administrateur répond.
+create policy offers_select on public.hosting_offers for select to authenticated
+  using (public.is_admin() or public.is_club_member(club_id));
+create policy offers_insert on public.hosting_offers for insert to authenticated
+  with check (
+    status = 'proposed' and proposed_by = auth.uid()
+    and public.is_club_member(club_id) and public.hosting_offers_open(season_id)
+  );
+create policy offers_update on public.hosting_offers for update to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+create policy offers_delete on public.hosting_offers for delete to authenticated
+  using (public.is_admin() or (public.is_club_member(club_id) and status = 'proposed' and public.hosting_offers_open(season_id)));
 
 -- Tournois : publics une fois publiés ; l'administrateur et l'organisateur voient et modifient les leurs.
 create policy tournaments_select on public.tournaments for select to anon, authenticated
@@ -271,13 +365,14 @@ create policy events_insert on public.tournament_events for insert to authentica
 -- ===========================================================================
 grant usage on schema public to anon, authenticated;
 
-grant select on public.clubs, public.tournaments, public.tournament_events to anon;
+grant select on public.clubs, public.seasons, public.regional_rankings, public.tournaments, public.tournament_events to anon;
 
 grant select, update on public.profiles to authenticated;
-grant select, insert, update, delete on public.clubs, public.tournaments, public.user_roles, public.teams to authenticated;
+grant select, insert, update, delete on public.clubs, public.seasons, public.regional_rankings, public.club_members,
+  public.hosting_offers, public.tournaments, public.user_roles, public.teams to authenticated;
 grant select, insert, update, delete on public.registrations to authenticated;
 grant select, insert on public.tournament_events to authenticated;
 
 grant execute on function public.is_admin(), public.has_tournament_role(uuid, text[]), public.registration_open(uuid),
-  public.is_team_manager(uuid), public.team_in_my_tournament(uuid)
+  public.is_team_manager(uuid), public.team_in_my_tournament(uuid), public.is_club_member(uuid), public.hosting_offers_open(uuid)
   to anon, authenticated;
