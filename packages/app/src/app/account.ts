@@ -34,7 +34,6 @@ import { AccountService, TEAM_CATEGORIES, type Club } from './account.service';
         @if (message()) { <p class="banner">{{ message() }}</p> }
 
         @if (tab() === 'equipes') {
-          <app-teams-list [teams]="mine()" />
           <h3>Nouvelle équipe</h3>
           <label>Club (code ou nom)
             <input [value]="clubQuery()" (input)="searchClub(val($event))" placeholder="Tape le code ou le nom du club" autocomplete="off" />
@@ -55,6 +54,16 @@ import { AccountService, TEAM_CATEGORIES, type Club } from './account.service';
             </select>
           </label>
           <button type="button" class="primary" [disabled]="!pickedClub() || !teamName()" (click)="addTeam()">Créer l'équipe</button>
+
+          <h3>Mes équipes</h3>
+          <label>Catégorie
+            <select (change)="mineFilter.set(val($event))">
+              <option value="" [selected]="!mineFilter()">Toutes</option>
+              @for (c of categories; track c[0]) { <option [value]="c[0]" [selected]="c[0] === mineFilter()">{{ c[1] }}</option> }
+            </select>
+          </label>
+          <p class="muted">{{ mineShown().length }} équipe(s)</p>
+          <app-teams-list [teams]="mineShown()" />
         } @else if (tab() === 'inscriptions') {
           <app-registrations-tab />
         } @else if (tab() === 'tournois' && acc.isAdmin()) {
@@ -121,6 +130,8 @@ export class Account {
   protected readonly tab = signal<'equipes' | 'inscriptions' | 'tournois' | 'toutes' | 'clubs' | 'saisons'>('equipes');
   protected readonly mine = computed(() => this.acc.teams().slice().sort((a, b) => a.club.name.localeCompare(b.club.name) || a.category.localeCompare(b.category) || a.name.localeCompare(b.name)));
   protected readonly filter = signal('');
+  protected readonly mineFilter = signal('');
+  protected readonly mineShown = computed(() => this.mine().filter((t) => !this.mineFilter() || t.category === this.mineFilter()));
   protected readonly clubSearch = signal('');
   protected readonly addingClub = signal(false);
   protected readonly editing = signal<string | null>(null);
