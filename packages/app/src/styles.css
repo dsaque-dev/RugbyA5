@@ -82,3 +82,16 @@ h3.band { background: #4472c4; color: #fff; margin: .6rem 0 .3rem; padding: .25r
 .sheet-table.matches th:nth-child(5), .sheet-table.matches td:nth-child(5),
 .sheet-table.matches th:nth-child(6), .sheet-table.matches td:nth-child(6) { width: 24%; }
 .sheet-table.matches td { overflow-wrap: anywhere; }
+/* Navigation principale */
+header { gap: .5rem; flex-wrap: wrap; }
+header .brand { display: flex; align-items: center; gap: .5rem; border: 0; background: none; color: #fff; font-size: 1.1rem; font-weight: 700; padding: 0; }
+header nav { display: flex; gap: .25rem; flex-wrap: wrap; }
+header nav button { border: 0; background: transparent; color: #fff; padding: .45rem .8rem; border-radius: 6px; font-size: 1rem; }
+header nav button.active { background: rgba(255, 255, 255, .22); font-weight: 700; }
+/* Accueil */
+.home { text-align: center; }
+.home .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .75rem; margin: 1.25rem 0; }
+.home .tiles button { padding: 1rem; font-size: 1.05rem; }
+.home h3 { text-align: left; }
+.news { min-height: 6rem; border: 1px dashed #bbb; border-radius: 8px; padding: .75rem; text-align: left; }
+.home .banner { max-width: 100%; height: auto; border-radius: 10px; }

@@ -20,6 +20,7 @@ import { AccountService, TEAM_CATEGORIES, type Club } from './account.service';
       } @else {
         <p>Connecté : <strong>{{ acc.email() }}</strong>
           <button type="button" class="link" (click)="acc.signOut()">Se déconnecter</button></p>
+        <p class="muted">Rôle : <strong>{{ acc.roleLabels().join(' · ') }}</strong></p>
 
         <nav class="tabs">
           <button type="button" [class.active]="tab() === 'equipes'" (click)="go('equipes')">Mes équipes</button>

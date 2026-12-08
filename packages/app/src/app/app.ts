@@ -6,45 +6,71 @@ import { CreateTournament } from './create-tournament';
 import { TournamentService } from './tournament.service';
 import { TournamentView } from './tournament-view';
 
+type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account';
+
 @Component({
   selector: 'app-root',
   imports: [Account, RankingPage, CreateTournament, TournamentView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header>
-      <h1>Rugby à 5 · Tournoi</h1>
-      @if (svc.current() || creating() || account() || ranking()) {
-        <button type="button" class="link" (click)="home()">← Tournois</button>
-      } @else {
-        <button type="button" class="link" (click)="ranking.set(true)">Classement</button>
-        <button type="button" class="link" (click)="account.set(true)">{{ acc.signedIn() ? 'Mon compte' : 'Connexion' }}</button>
-      }
+      <button type="button" class="brand" (click)="go('home')">
+        <img src="logo-5.svg" alt="" width="32" height="32" />
+        <span>Rugby à 5</span>
+      </button>
+      <nav>
+        <button type="button" [class.active]="section() === 'home'" (click)="go('home')">Accueil</button>
+        <button type="button" [class.active]="section() === 'tournaments'" (click)="go('tournaments')">Tournois</button>
+        <button type="button" [class.active]="section() === 'ranking'" (click)="go('ranking')">Classement</button>
+        <button type="button" [class.active]="section() === 'account'" (click)="go('account')">{{ acc.signedIn() ? 'Mon compte' : 'Connexion' }}</button>
+      </nav>
     </header>
     <main>
-      @if (svc.current()) {
-        <app-tournament-view />
-      } @else if (ranking()) {
-        <app-ranking-page />
-      } @else if (account()) {
-        <app-account />
-      } @else if (creating()) {
-        <app-create-tournament (created)="creating.set(false)" />
-      } @else {
-        <section>
-          <button type="button" class="primary" (click)="creating.set(true)">Nouveau tournoi</button>
-          <h2>Tournois sur cet appareil</h2>
-          @for (t of svc.list(); track t.id) {
-            <div class="row">
-              <button type="button" class="card" (click)="svc.open(t.id)">
-                <strong>{{ t.name }}</strong>
-                <span>{{ t.category ? categoryLabel(t.category) + ' · ' : '' }}{{ t.date }}</span>
-              </button>
-              <button type="button" class="link danger" (click)="remove(t.id, t.name)">Supprimer</button>
+      @switch (section()) {
+        @case ('home') {
+          <section class="home">
+            <img src="logo-5.png" alt="Rugby à 5" class="banner" />
+            <h2>Rugby A 5 - LIFR</h2>
+            <div class="tiles">
+              <button type="button" class="primary" (click)="go('create')">Nouveau tournoi</button>
+              <button type="button" (click)="go('tournaments')">Mes tournois</button>
+              <button type="button" (click)="go('ranking')">Classement du championnat</button>
+              <button type="button" (click)="go('account')">{{ acc.signedIn() ? 'Mon compte' : 'Connexion' }}</button>
             </div>
-          } @empty {
-            <p class="muted">Aucun tournoi pour l'instant.</p>
+            <h3>News</h3>
+            <div class="news"><p class="muted">Aucune actualité pour l'instant.</p></div>
+          </section>
+        }
+        @case ('tournaments') {
+          @if (svc.current()) {
+            <app-tournament-view />
+          } @else {
+            <section>
+              <button type="button" class="primary" (click)="go('create')">Nouveau tournoi</button>
+              <h2>Tournois sur cet appareil</h2>
+              @for (t of svc.list(); track t.id) {
+                <div class="row">
+                  <button type="button" class="card" (click)="svc.open(t.id)">
+                    <strong>{{ t.name }}</strong>
+                    <span>{{ t.category ? categoryLabel(t.category) + ' · ' : '' }}{{ t.date }}</span>
+                  </button>
+                  <button type="button" class="link danger" (click)="remove(t.id, t.name)">Supprimer</button>
+                </div>
+              } @empty {
+                <p class="muted">Aucun tournoi pour l'instant.</p>
+              }
+            </section>
           }
-        </section>
+        }
+        @case ('create') {
+          <app-create-tournament (created)="section.set('tournaments')" />
+        }
+        @case ('ranking') {
+          <app-ranking-page />
+        }
+        @case ('account') {
+          <app-account />
+        }
       }
     </main>
   `,
@@ -52,9 +78,7 @@ import { TournamentView } from './tournament-view';
 export class App implements OnInit {
   protected readonly svc = inject(TournamentService);
   protected readonly acc = inject(AccountService);
-  protected readonly creating = signal(false);
-  protected readonly account = signal(false);
-  protected readonly ranking = signal(false);
+  protected readonly section = signal<Section>('home');
 
   ngOnInit(): void {
     void this.svc.refresh();
@@ -64,11 +88,10 @@ export class App implements OnInit {
     return TEAM_CATEGORIES[code] ?? code;
   }
 
-  protected home(): void {
-    this.creating.set(false);
-    this.account.set(false);
-    this.ranking.set(false);
+  /** Change de rubrique ; quitte le tournoi ouvert pour que « Tournois » affiche la liste. */
+  protected go(section: Section): void {
     this.svc.close();
+    this.section.set(section);
   }
 
   protected remove(id: string, name: string): void {
