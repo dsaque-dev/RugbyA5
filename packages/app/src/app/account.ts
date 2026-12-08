@@ -1,13 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { HostingAdmin } from './hosting-admin';
+import { HostingOffers } from './hosting-offers';
 import { RegistrationsTab } from './registrations-tab';
 import { TournamentsAdmin } from './tournaments-admin';
 import { TeamsList } from './teams-list';
 import { SeasonForm } from './season-form';
 import { AccountService, TEAM_CATEGORIES, type Club } from './account.service';
 
+type Tab = 'equipes' | 'inscriptions' | 'candidatures' | 'attribution' | 'tournois' | 'toutes' | 'clubs' | 'saisons';
+
 @Component({
   selector: 'app-account',
-  imports: [RegistrationsTab, SeasonForm, TeamsList, TournamentsAdmin],
+  imports: [HostingAdmin, HostingOffers, RegistrationsTab, SeasonForm, TeamsList, TournamentsAdmin],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section>
@@ -25,7 +29,11 @@ import { AccountService, TEAM_CATEGORIES, type Club } from './account.service';
         <nav class="tabs">
           <button type="button" [class.active]="tab() === 'equipes'" (click)="go('equipes')">Mes équipes</button>
           <button type="button" [class.active]="tab() === 'inscriptions'" (click)="go('inscriptions')">Inscriptions</button>
+          @if (acc.myClubs().length > 0) {
+            <button type="button" [class.active]="tab() === 'candidatures'" (click)="go('candidatures')">Candidatures</button>
+          }
           @if (acc.isAdmin()) {
+            <button type="button" [class.active]="tab() === 'attribution'" (click)="go('attribution')">Attribution</button>
             <button type="button" [class.active]="tab() === 'toutes'" (click)="go('toutes')">Toutes les équipes</button>
             <button type="button" [class.active]="tab() === 'tournois'" (click)="go('tournois')">Tournois</button>
             <button type="button" [class.active]="tab() === 'clubs'" (click)="go('clubs')">Clubs</button>
@@ -67,6 +75,10 @@ import { AccountService, TEAM_CATEGORIES, type Club } from './account.service';
           <app-teams-list [teams]="mineShown()" />
         } @else if (tab() === 'inscriptions') {
           <app-registrations-tab />
+        } @else if (tab() === 'candidatures') {
+          <app-hosting-offers />
+        } @else if (tab() === 'attribution' && acc.isAdmin()) {
+          <app-hosting-admin />
         } @else if (tab() === 'tournois' && acc.isAdmin()) {
           <app-tournaments-admin />
         } @else if (tab() === 'toutes' && acc.isAdmin()) {
@@ -128,7 +140,7 @@ export class Account {
   protected readonly acc = inject(AccountService);
   protected readonly labels = TEAM_CATEGORIES;
   protected readonly categories = Object.entries(TEAM_CATEGORIES);
-  protected readonly tab = signal<'equipes' | 'inscriptions' | 'tournois' | 'toutes' | 'clubs' | 'saisons'>('equipes');
+  protected readonly tab = signal<Tab>('equipes');
   protected readonly mine = computed(() => this.acc.teams().slice().sort((a, b) => a.club.name.localeCompare(b.club.name) || a.category.localeCompare(b.category) || a.name.localeCompare(b.name)));
   protected readonly filter = signal('');
   protected readonly mineFilter = signal('');
@@ -196,7 +208,7 @@ export class Account {
     this.message.set((await this.acc.deleteClub(c.id)) ?? '');
   }
 
-  protected go(tab: 'equipes' | 'inscriptions' | 'tournois' | 'toutes' | 'clubs' | 'saisons'): void {
+  protected go(tab: Tab): void {
     this.tab.set(tab);
     this.editing.set(null);
     this.message.set('');

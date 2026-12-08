@@ -10,7 +10,7 @@ const SUPABASE_STUB = `
   create role anon nologin;
   create role authenticated nologin;
   create schema auth;
-  create table auth.users (id uuid primary key default gen_random_uuid(), raw_user_meta_data jsonb);
+  create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth to anon, authenticated;
@@ -344,5 +344,21 @@ describe('classement du championnat public', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ team_name: 'Les Fous', club_name: 'PUC' });
     await rejected(null, 'select manager_id from public.teams');
+  });
+});
+
+describe('e-mail dans le profil (rattacher un représentant à un club)', () => {
+  it("le profil d'un nouvel utilisateur porte son e-mail, lisible par l'administrateur seulement", async () => {
+    const id = '00000000-0000-0000-0000-0000000000aa';
+    await db.query("insert into auth.users (id, email) values ($1, 'rep@club.fr')", [id]);
+    expect(await as(ADMIN, "select id from public.profiles where lower(email) = 'rep@club.fr'")).toHaveLength(1);
+    expect(await as(OTHER, "select id from public.profiles where email = 'rep@club.fr'")).toHaveLength(0);
+  });
+
+  it("l'administrateur rattache ce compte à un club, que le représentant peut ensuite proposer", async () => {
+    const id = '00000000-0000-0000-0000-0000000000bb';
+    await db.query("insert into auth.users (id, email) values ($1, 'rep2@club.fr')", [id]);
+    await as(ADMIN, 'insert into public.club_members (user_id, club_id) values ($1, $2)', [id, clubId]);
+    expect(await as(id, "insert into public.hosting_offers (season_date_id, club_id, category) values ($1, $2, 'MIXTE') returning id", [openDateId, clubId])).toHaveLength(1);
   });
 });

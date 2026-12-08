@@ -16,7 +16,7 @@ Réalisé : moteur de règles, formats de la ligue en données, validateur de pr
 - [ ] **Sélection des équipes par l'admin** : liste des équipes inscrites ou déjà connues avec cases à cocher ; cocher une équipe remplit les colonnes du tournoi (nom, club, code club, catégorie, rang régional). Correction et ajout manuels toujours possibles.
 - [ ] **Base d'équipes et de clubs** alimentée par les inscriptions et par l'historique des tournois.
 - [x] **Formulaire de création de saison** (admin) : libellé (2026/2027), début et fin, date limite des candidatures des clubs, nombre de dates d'open (10 en 2026/2027) et de féria (6), réglables ; pour chaque date, le week-end (samedi) ; la finale régionale.
-- [ ] Calendrier de la saison : candidatures des clubs par date, attribution par l'administrateur (création du tournoi avec le jour et la demi-journée, modifiables), désignation de l'organisateur de chaque tournoi.
+- [x] Candidatures des clubs par date (onglet Candidatures du représentant) et attribution par l'administrateur (onglet Attribution : jour et demi-journée, le proposant devient organisateur, rattachement des représentants aux clubs par e-mail).
 - [ ] **Finale régionale** : un week-end, toutes les catégories au même lieu (un tournoi par catégorie) ; qualification et format à définir avec la ligue.
 - [ ] **Classement régional** par catégorie, recalculé après chaque tournoi open ; il fournit le rang des équipes pour la composition des poules. Grille de points de la ligue à obtenir.
 - [ ] Rôles : admin, club organisateur, table de marque, responsable d'équipe, public.
