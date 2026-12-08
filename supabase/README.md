@@ -84,6 +84,7 @@ Chaque nouvelle migration (dossier `supabase/migrations/`) se colle dans le SQL 
 - `20261208190000_regional_standings_view.sql` : vue `regional_standings`, le classement du championnat avec noms d'équipes et de clubs, lisible par tous sans compte.
 - `20261208210000_profiles_email.sql` : e-mail dans le profil (rempli pour les comptes existants et les nouveaux), pour rattacher un représentant à un club.
 - `20261208230000_hosting_offers_day.sql` : jour souhaité (samedi ou dimanche) dans les candidatures.
+- `20261209090000_match_sheets.sql` : feuilles de match par équipe et par tournoi (joueurs, statut brouillon, envoyée ou vérifiée), avec leurs droits d'accès. Données personnelles : jamais publiques.
 
 ## Classement régional après D3
 

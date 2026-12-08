@@ -94,3 +94,4 @@ header nav button.active { color: var(--navy); font-weight: 700; border-bottom-c
 .news { min-height: 6rem; border: 1px dashed #bbb; border-radius: 8px; padding: .75rem; text-align: left; }
 .home .banner { max-width: 100%; height: auto; border-radius: 10px; }
 header .brand .logo { height: 40px; width: auto; border-radius: 6px; }
+.sheet-players input { margin: 0; }

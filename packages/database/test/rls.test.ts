@@ -376,3 +376,53 @@ describe('page publique d\'un tournoi : configuration publiée', () => {
     expect(await as(ORGA, "update public.tournaments set setup = '{\"a\":1}' where id = $1 returning id", [tournamentId])).toHaveLength(1);
   });
 });
+
+describe('feuilles de match', () => {
+  const players = '[{"last_name":"Dupont","first_name":"Léa","licence":"2123456789012"}]';
+  const insert = (status = 'draft') => `insert into public.match_sheets (tournament_id, team_id, players, status) values ($1, $2, '${players}', '${status}') returning id`;
+
+  beforeEach(async () => {
+    await db.query("insert into public.registrations (tournament_id, team_id) values ($1, $2)", [tournamentId, teamId]);
+  });
+
+  it('le responsable crée la feuille de son équipe inscrite, brouillon ou envoyée, jamais vérifiée', async () => {
+    expect(await as(MANAGER, insert('submitted'), [tournamentId, teamId])).toHaveLength(1);
+  });
+
+  it('refuse une feuille déjà vérifiée, une équipe non inscrite et un autre responsable', async () => {
+    await rejected(MANAGER, insert('verified'), [tournamentId, teamId]);
+    await rejected(MANAGER, insert(), [publicTournamentId, teamId]);
+    await rejected(OTHER, insert(), [tournamentId, teamId]);
+  });
+
+  it("l'organisateur, la table de marque et le responsable lisent la feuille ; le public et un tiers non", async () => {
+    await as(MANAGER, insert('submitted'), [tournamentId, teamId]);
+    for (const user of [MANAGER, ORGA, SCORER, ADMIN]) expect(await as(user, 'select id from public.match_sheets'), user).toHaveLength(1);
+    expect(await as(OTHER, 'select id from public.match_sheets')).toHaveLength(0);
+    await rejected(null, 'select id from public.match_sheets');
+  });
+
+  it("l'organisateur vérifie (serveur : qui et quand) ; le responsable ne peut plus modifier ni vérifier lui-même", async () => {
+    const id = (await as<{ id: string }>(MANAGER, insert('submitted'), [tournamentId, teamId]))[0]!.id;
+    await rejected(MANAGER, "update public.match_sheets set status = 'verified' where id = $1 returning id", [id]);
+    await as(ORGA, "update public.match_sheets set status = 'verified' where id = $1", [id]);
+    const [row] = await as<{ status: string; verified_by: string; verified_at: string | null }>(ORGA, 'select status, verified_by, verified_at from public.match_sheets where id = $1', [id]);
+    expect(row).toMatchObject({ status: 'verified', verified_by: ORGA });
+    expect(row!.verified_at).not.toBeNull();
+    expect(await as(MANAGER, "update public.match_sheets set players = '[]' where id = $1 returning id", [id])).toHaveLength(0);
+    await as(ORGA, "update public.match_sheets set status = 'submitted' where id = $1", [id]);
+    const [reopened] = await as<{ verified_by: string | null }>(ORGA, 'select verified_by from public.match_sheets where id = $1', [id]);
+    expect(reopened!.verified_by).toBeNull();
+    expect(await as(MANAGER, "update public.match_sheets set players = '[]' where id = $1 returning id", [id])).toHaveLength(1);
+  });
+
+  it("la table de marque lit mais ne modifie pas la feuille", async () => {
+    const id = (await as<{ id: string }>(MANAGER, insert('submitted'), [tournamentId, teamId]))[0]!.id;
+    expect(await as(SCORER, "update public.match_sheets set status = 'verified' where id = $1 returning id", [id])).toHaveLength(0);
+  });
+
+  it("une seule feuille par équipe et par tournoi", async () => {
+    await as(MANAGER, insert(), [tournamentId, teamId]);
+    await rejected(MANAGER, insert(), [tournamentId, teamId]);
+  });
+});
