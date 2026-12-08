@@ -1,0 +1,114 @@
+import { TestBed } from '@angular/core/testing';
+import { describe, expect, it } from 'vitest';
+import { AccountService } from './account.service';
+import { CreateTournament } from './create-tournament';
+import { TournamentService } from './tournament.service';
+
+const club = { id: 'c1', code: 'FFB', name: 'Funky Five' };
+const teams = [
+  { id: 't1', name: 'Bears', category: 'OPEN_M', club },
+  { id: 't2', name: 'Cubs', category: 'OPEN_M', club },
+  { id: 't3', name: 'Grizzlies', category: 'OPEN_M', club },
+  { id: 't4', name: 'Amazones', category: 'OPEN_F', club },
+];
+const tournaments = [
+  { id: 'T5M', category: 'OPEN_M', season_dates: { kind: 'open', round_number: 5 } },
+  { id: 'T3', category: null, season_dates: { kind: 'feria', round_number: 3 } },
+];
+const registrations = [
+  { id: 'r1', tournament_id: 'T5M', team_id: 't1', category: 'OPEN_M', status: 'registered' },
+  { id: 'r2', tournament_id: 'T5M', team_id: 't2', category: 'OPEN_M', status: 'registered' },
+  { id: 'r3', tournament_id: 'T5M', team_id: 't3', category: 'OPEN_M', status: 'declined' },
+  { id: 'r4', tournament_id: 'T3', team_id: 't4', category: 'OPEN_F', status: 'accepted' },
+];
+
+function setup() {
+  const seasons = [
+    {
+      id: 's1',
+      label: '2026/2027',
+      starts_on: '2026-09-01',
+      ends_on: '2027-06-30',
+      hosting_offers_close_on: null,
+      season_dates: [
+        { kind: 'open', round_number: 5, weekend_start: '2026-12-12' },
+        { kind: 'feria', round_number: 3, weekend_start: '2026-12-05' },
+        { kind: 'final', round_number: 1, weekend_start: '2027-05-22' },
+      ],
+    },
+  ];
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: AccountService, useValue: { seasons: () => seasons, tournaments: () => tournaments, registrations: () => registrations, teams: () => teams } },
+      { provide: TournamentService, useValue: {} },
+    ],
+  });
+  return TestBed.createComponent(CreateTournament).componentInstance as unknown as Record<string, any>;
+}
+
+describe('Nouveau tournoi : calendrier', () => {
+  it('propose toutes les dates sauf la finale, puis filtre par type', () => {
+    const c = setup();
+    expect(c['calendar']().map((d: { label: string }) => d.label)).toEqual(['F3', 'D5']);
+    c['setKind']('open');
+    expect(c['calendar']().map((d: { label: string }) => d.label)).toEqual(['D5']);
+  });
+
+  it('choisir une date en déduit le type, propose le jour (dimanche) et pré-remplit le nom', () => {
+    const c = setup();
+    c['setCalendarDate']('s1|open|5');
+    expect(c['kind']()).toBe('open');
+    expect(c['date']()).toBe('2026-12-13');
+    c['setCategory']('OPEN_F');
+    expect(c['name']()).toBe('D5 Open féminin');
+    expect(c['weekendMin']()).toBe('2026-12-12');
+    expect(c['weekendMax']()).toBe('2026-12-13');
+  });
+
+  it('une féria n\'a pas de catégorie et ne propose que les formats de féria', () => {
+    const c = setup();
+    c['setCalendarDate']('s1|feria|3');
+    expect(c['name']()).toBe('F3 Féria');
+    expect(c['availableFormats']().every((f: { feria: boolean }) => f.feria)).toBe(true);
+    expect(c['format']().feria).toBe(true);
+  });
+
+  it('un nom modifié à la main n\'est plus écrasé', () => {
+    const c = setup();
+    c['setCalendarDate']('s1|open|5');
+    c['editName']('D5 Open masculin, Rueil');
+    c['setCategory']('P35');
+    expect(c['name']()).toBe('D5 Open masculin, Rueil');
+  });
+
+  it('retient les équipes inscrites (pas les refusées) et remplit la liste', () => {
+    const c = setup();
+    c['setCalendarDate']('s1|open|5');
+    c['setCategory']('OPEN_M');
+    const cands = c['candidates']() as { team: { name: string }; registered: boolean }[];
+    expect(cands.map((x) => `${x.team.name}${x.registered ? '*' : ''}`)).toEqual(['Bears*', 'Cubs*', 'Grizzlies']);
+    expect([...c['chosen']()]).toEqual(['t1', 't2']);
+    expect(c['format']().teams).toBe(4);
+    const rows = c['teams']() as { name: string; club: string; clubCode: string }[];
+    expect(rows.slice(0, 2)).toMatchObject([{ name: 'Bears', club: 'Funky Five', clubCode: 'FFB' }, { name: 'Cubs' }]);
+    expect(rows[2]!.name).toBe('');
+  });
+
+  it('cocher une équipe de plus met à jour la liste et le format', () => {
+    const c = setup();
+    c['setCalendarDate']('s1|open|5');
+    c['setCategory']('OPEN_M');
+    c['toggle']('t3');
+    expect(c['chosenCount']()).toBe(3);
+    expect(c['format']().teams).toBe(3);
+    expect((c['teams']() as { name: string }[]).map((r) => r.name)).toEqual(['Bears', 'Cubs', 'Grizzlies']);
+    c['toggle']('t3');
+    expect(c['chosenCount']()).toBe(2);
+  });
+
+  it('en féria, reprend les équipes inscrites avec leur catégorie jouée', () => {
+    const c = setup();
+    c['setCalendarDate']('s1|feria|3');
+    expect((c['teams']() as { name: string; category: string }[])[0]).toMatchObject({ name: 'Amazones', category: 'OPEN_F' });
+  });
+});

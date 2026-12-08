@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, output, signal } 
 import { composePools, recommendHalfMinutes, seededRandom, type CategoryCode } from '@rugby-a5/rules';
 import { CATEGORY_LABELS, FORMATS, programFor, type FormatChoice } from './formats';
 import type { StoredTournament } from './storage';
-import { TEAM_CATEGORIES } from './account.service';
+import { AccountService, TEAM_CATEGORIES } from './account.service';
+import { dateLabel, frWeekend } from './season-calendar';
 import { TournamentService } from './tournament.service';
 
 interface TeamRow {
@@ -19,16 +20,27 @@ interface TeamRow {
   template: `
     <section>
       <h2>Nouveau tournoi</h2>
-      <label>Nom <input [value]="name()" (input)="name.set(val($event))" placeholder="D5 Open masculin, Rueil" /></label>
-      <label>Date <input type="date" [value]="date()" (input)="date.set(val($event))" /></label>
-      <label>Format
-        <select (change)="setFormat(val($event))">
-          @for (f of formats; track f.key) {
-            <option [value]="f.key" [selected]="f.key === format().key">{{ f.label }}{{ f.confirmed ? '' : ' (à confirmer)' }}</option>
-          }
+      <label>Type de tournoi
+        <select (change)="setKind(val($event))">
+          <option value="" [selected]="!kind()">Open ou féria…</option>
+          <option value="open" [selected]="kind() === 'open'">Open</option>
+          <option value="feria" [selected]="kind() === 'feria'">Féria</option>
         </select>
       </label>
-      @if (!format().feria) {
+      @if (calendar().length > 0) {
+        <label>Date du calendrier
+          <select (change)="setCalendarDate(val($event))">
+            <option value="" [selected]="!dateId()">Choisir…</option>
+            @for (d of calendar(); track d.id) {
+              <option [value]="d.id" [selected]="d.id === dateId()">{{ d.label }} · {{ d.weekend }}</option>
+            }
+          </select>
+        </label>
+      }
+      <label>Jour
+        <input type="date" [value]="date()" [attr.min]="weekendMin()" [attr.max]="weekendMax()" (input)="date.set(val($event))" />
+      </label>
+      @if (kind() !== 'feria' && !format().feria) {
         <label>Catégorie
           <select (change)="setCategory(val($event))">
             <option value="" [selected]="!category()">Choisir…</option>
@@ -38,7 +50,32 @@ interface TeamRow {
           </select>
         </label>
       }
+      <label>Nom <input [value]="name()" (input)="editName(val($event))" placeholder="D5 Open masculin" /></label>
+      <label>Format
+        <select (change)="setFormat(val($event))">
+          @for (f of availableFormats(); track f.key) {
+            <option [value]="f.key" [selected]="f.key === format().key">{{ f.label }}{{ f.confirmed ? '' : ' (à confirmer)' }}</option>
+          }
+        </select>
+      </label>
       @if (format().note) { <p class="muted">{{ format().note }}</p> }
+
+      @if (candidates().length > 0) {
+        <h3>Équipes inscrites</h3>
+        <p class="muted">
+          {{ chosenCount() }} sélectionnée(s). Coche les équipes du tournoi : leurs informations remplissent la liste ci-dessous
+          et le format s'adapte au nombre d'équipes.
+        </p>
+        @for (c of candidates(); track c.team.id) {
+          <label class="inline">
+            <input type="checkbox" [checked]="chosen().has(c.team.id)" (change)="toggle(c.team.id)" />
+            {{ c.team.name }} <span class="muted">({{ c.team.club.name }}{{ c.registered ? ' · inscrite' : ' · non inscrite' }})</span>
+          </label>
+        }
+        @if (chosenCount() > 0 && !formatFits()) {
+          <p class="warn">Aucun format de {{ chosenCount() }} équipes : le format choisi en prévoit {{ format().teams }}.</p>
+        }
+      }
 
       <h3>Équipes ({{ format().teams }})</h3>
       @for (t of teams(); track $index) {
@@ -96,6 +133,49 @@ export class CreateTournament {
   /** Durées disponibles : de 1 h à 8 h par tranches de 15 minutes. */
   protected readonly windows = Array.from({ length: 29 }, (_, i) => 60 + i * 15);
   protected readonly category = signal('');
+  protected readonly kind = signal<'' | 'open' | 'feria'>('');
+  protected readonly dateId = signal('');
+  protected readonly nameTouched = signal(false);
+  protected readonly chosen = signal<ReadonlySet<string>>(new Set());
+  private readonly acc = inject(AccountService);
+
+  /** Dates du calendrier de la saison, filtrées par type quand il est choisi. */
+  protected readonly calendar = computed(() =>
+    this.acc
+      .seasons()
+      .flatMap((s) => s.season_dates.map((d) => ({ ...d, id: `${s.id}|${d.kind}|${d.round_number}`, season: s.label })))
+      .filter((d) => d.kind !== 'final' && (!this.kind() || d.kind === this.kind()))
+      .sort((a, b) => a.weekend_start.localeCompare(b.weekend_start))
+      .map((d) => ({ id: d.id, kind: d.kind, round: d.round_number, saturday: d.weekend_start, label: dateLabel(d.kind, d.round_number), weekend: frWeekend(d.weekend_start) })),
+  );
+  /** Tournoi du calendrier déjà attribué en base (même date et même catégorie), s'il existe. */
+  private readonly linked = computed(() => {
+    const d = this.calendar().find((x) => x.id === this.dateId());
+    if (!d) return undefined;
+    return this.acc.tournaments().find((t) => t.season_dates.kind === d.kind && t.season_dates.round_number === d.round && (d.kind === 'feria' || t.category === (this.category() || null)));
+  });
+
+  /** Équipes qu'on peut retenir : d'abord les inscrites, puis les autres équipes de la catégorie. */
+  protected readonly candidates = computed(() => {
+    const t = this.linked();
+    const feria = this.kind() === 'feria' || this.format().feria;
+    if (!t && !(this.category() && !feria)) return [];
+    const regs = t ? this.acc.registrations().filter((r) => r.tournament_id === t.id && (r.status === 'registered' || r.status === 'accepted')) : [];
+    const registeredIds = new Set(regs.map((r) => r.team_id));
+    const teams = this.acc.teams().filter((team) => registeredIds.has(team.id) || (!feria && team.category === this.category()));
+    return teams
+      .map((team) => ({ team, registered: registeredIds.has(team.id), category: regs.find((r) => r.team_id === team.id)?.category ?? team.category }))
+      .sort((a, b) => Number(b.registered) - Number(a.registered) || a.team.name.localeCompare(b.team.name));
+  });
+  protected readonly chosenCount = computed(() => this.candidates().filter((c) => this.chosen().has(c.team.id)).length);
+  protected readonly formatFits = computed(() => this.chosenCount() === this.format().teams);
+  private readonly picked = computed(() => this.calendar().find((d) => d.id === this.dateId()));
+  protected readonly weekendMin = computed(() => this.picked()?.saturday ?? null);
+  protected readonly weekendMax = computed(() => {
+    const d = this.picked();
+    return d ? new Date(new Date(`${d.saturday}T12:00:00Z`).getTime() + 86_400_000).toISOString().slice(0, 10) : null;
+  });
+  protected readonly availableFormats = computed(() => (this.kind() ? FORMATS.filter((f) => f.feria === (this.kind() === 'feria')) : FORMATS));
   protected readonly name = signal('');
   protected readonly date = signal(new Date().toISOString().slice(0, 10));
   protected readonly format = signal<FormatChoice>(FORMATS[1]!);
@@ -120,9 +200,74 @@ export class CreateTournament {
 
   /** Choisit la catégorie ; le nom est proposé s'il est vide ou s'il vient d'un choix précédent. */
   protected setCategory(code: string): void {
-    const previous = TEAM_CATEGORIES[this.category()];
-    if (!this.name().trim() || this.name() === previous) this.name.set(TEAM_CATEGORIES[code] ?? '');
     this.category.set(code);
+    this.suggestName();
+    this.preselect();
+  }
+
+  /** Retient d'office les équipes inscrites au tournoi choisi. */
+  private preselect(): void {
+    this.chosen.set(new Set(this.candidates().filter((c) => c.registered).map((c) => c.team.id)));
+    this.fillTeams();
+  }
+
+  protected toggle(teamId: string): void {
+    const next = new Set(this.chosen());
+    if (next.has(teamId)) next.delete(teamId);
+    else next.add(teamId);
+    this.chosen.set(next);
+    this.fillTeams();
+  }
+
+  /** Remplit la liste des équipes avec les équipes retenues et choisit le format qui correspond à leur nombre. */
+  private fillTeams(): void {
+    const picked = this.candidates().filter((c) => this.chosen().has(c.team.id));
+    if (picked.length === 0) return;
+    const fit = this.availableFormats().filter((f) => f.teams === picked.length).sort((a, b) => Number(b.confirmed) - Number(a.confirmed))[0];
+    if (fit && fit.key !== this.format().key) this.setFormat(fit.key);
+    const rows: TeamRow[] = picked.map((c) => ({
+      name: c.team.name,
+      club: c.team.club.name,
+      clubCode: c.team.club.code,
+      category: (c.category === 'M50' ? 'MIXTE' : c.category) as CategoryCode,
+      rank: '',
+    }));
+    const size = Math.max(this.format().teams, rows.length);
+    this.teams.set([...rows, ...this.blank(size - rows.length)]);
+  }
+
+  protected editName(value: string): void {
+    this.name.set(value);
+    this.nameTouched.set(true);
+  }
+
+  /** Nom proposé d'après le calendrier, le type et la catégorie (sauf si l'utilisateur l'a modifié). */
+  private suggestName(): void {
+    if (this.nameTouched()) return;
+    const d = this.picked();
+    const feria = this.kind() === 'feria' || this.format().feria;
+    const what = feria ? 'Féria' : (TEAM_CATEGORIES[this.category()] ?? 'Open');
+    this.name.set([d?.label, what].filter(Boolean).join(' '));
+  }
+
+  protected setKind(value: string): void {
+    this.kind.set(value as '' | 'open' | 'feria');
+    if (this.picked() === undefined) this.dateId.set('');
+    const list = this.availableFormats();
+    if (!list.some((f) => f.key === this.format().key) && list[0]) this.setFormat(list[0].key);
+    this.suggestName();
+    this.preselect();
+  }
+
+  protected setCalendarDate(id: string): void {
+    this.dateId.set(id);
+    const d = this.calendar().find((x) => x.id === id);
+    if (d) {
+      if (!this.kind()) this.setKind(d.kind);
+      this.date.set(this.weekendMax() ?? d.saturday);
+    }
+    this.suggestName();
+    this.preselect();
   }
 
   protected val(e: Event): string {
@@ -139,6 +284,7 @@ export class CreateTournament {
     const old = this.teams();
     this.teams.set(Array.from({ length: f.teams }, (_, i) => old[i] ?? this.blank(1)[0]!));
     this.half.set(this.recommended() ?? 6);
+    this.suggestName();
   }
 
   protected update(i: number, field: keyof TeamRow, value: string): void {
