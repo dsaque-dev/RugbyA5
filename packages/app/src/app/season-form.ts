@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { AccountService } from './account.service';
-import { buildSeasonDates, dateLabel } from './season-calendar';
+import { buildSeasonDates, dateLabel, frDate, frWeekend } from './season-calendar';
 
 @Component({
   selector: 'app-season-form',
@@ -9,10 +9,19 @@ import { buildSeasonDates, dateLabel } from './season-calendar';
     @for (s of acc.seasons(); track s.id) {
       <div class="card static">
         <strong>{{ s.label }}</strong>
-        <span>{{ s.starts_on }} → {{ s.ends_on }} · candidatures des clubs jusqu'au {{ s.hosting_offers_close_on ?? 'non fixé' }}</span>
-        <span>{{ s.season_dates.length }} dates :
-          @for (d of sorted(s.season_dates); track d.kind + d.round_number) { {{ label(d.kind, d.round_number) }} {{ d.weekend_start }}; }
-        </span>
+        <span>Du {{ fr(s.starts_on) }} au {{ fr(s.ends_on) }}</span>
+        <span>Candidatures des clubs jusqu'au {{ s.hosting_offers_close_on ? fr(s.hosting_offers_close_on) : 'non fixé' }}</span>
+        <table class="calendar">
+          <tbody>
+            @for (d of sorted(s.season_dates); track d.kind + d.round_number) {
+              <tr [class.feria]="d.kind === 'feria'" [class.final]="d.kind === 'final'">
+                <th>{{ label(d.kind, d.round_number) }}</th>
+                <td>{{ weekend(d.weekend_start) }}</td>
+                <td class="muted">{{ d.kind === 'open' ? 'Championnat' : d.kind === 'feria' ? 'Féria' : 'Finales régionales' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
       </div>
     } @empty {
       <p class="muted">Aucune saison.</p>
@@ -73,10 +82,11 @@ export class SeasonForm {
   );
 
   protected label = dateLabel;
+  protected fr = frDate;
+  protected weekend = frWeekend;
 
-  protected sorted<T extends { kind: string; round_number: number }>(dates: T[]): T[] {
-    const order: Record<string, number> = { open: 0, feria: 1, final: 2 };
-    return [...dates].sort((a, b) => (order[a.kind] ?? 0) - (order[b.kind] ?? 0) || a.round_number - b.round_number);
+  protected sorted<T extends { weekend_start: string }>(dates: T[]): T[] {
+    return [...dates].sort((a, b) => a.weekend_start.localeCompare(b.weekend_start));
   }
 
   protected val(e: Event): string {
