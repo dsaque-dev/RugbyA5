@@ -113,6 +113,9 @@ canvas.signature-pad { display: block; width: 100%; max-width: 320px; aspect-rat
 svg.signature-view { width: 100%; max-width: 220px; height: auto; border-bottom: 1px solid #b5bcc4; background: #fff; }
 .sign-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: .6rem; margin: .4rem 0; }
 .sign-slot { display: flex; flex-direction: column; align-items: flex-start; gap: .35rem; padding: .6rem; border: 1px solid #d5d9de; border-radius: 6px; background: #fff; }
+.sign-slot { cursor: pointer; }
+.sign-slot:hover, .sign-slot:focus-visible, .sign-slot.active { border-color: #002348; box-shadow: 0 0 0 2px #00234822; outline: none; }
+.sign-hint { font-size: .8rem; color: #6b7280; }
 .sign-slot.done { border-color: #2e9e6a; }
 .sign-slot.stale { border-color: #e24301; }
 .sign-who { font-weight: 600; color: #002348; }
