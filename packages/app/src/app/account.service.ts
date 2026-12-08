@@ -28,6 +28,35 @@ export interface Season {
   season_dates: { kind: string; round_number: number; weekend_start: string }[];
 }
 
+export interface TournamentRow {
+  id: string;
+  name: string;
+  category: string | null;
+  date: string;
+  half_day: 'morning' | 'afternoon';
+  max_teams: number;
+  registration_opens_at: string | null;
+  registration_closes_at: string | null;
+  published: boolean;
+  season_dates: { kind: string; round_number: number };
+  clubs: { name: string } | null;
+}
+
+export interface Registration {
+  id: string;
+  tournament_id: string;
+  team_id: string;
+  category: string;
+  status: string;
+}
+
+/** Les inscriptions sont ouvertes entre les deux horaires du tournoi (une clôture est obligatoire). */
+export function registrationOpen(t: Pick<TournamentRow, 'registration_opens_at' | 'registration_closes_at'>, now = new Date()): boolean {
+  if (!t.registration_closes_at) return false;
+  if (t.registration_opens_at && new Date(t.registration_opens_at) > now) return false;
+  return new Date(t.registration_closes_at) > now;
+}
+
 export interface Team {
   id: string;
   name: string;
@@ -50,6 +79,8 @@ export class AccountService {
   readonly teams = signal<Team[]>([]);
   readonly clubs = signal<Club[]>([]);
   readonly seasons = signal<Season[]>([]);
+  readonly tournaments = signal<TournamentRow[]>([]);
+  readonly registrations = signal<Registration[]>([]);
   readonly signedIn = computed(() => this.email() !== null);
 
   constructor() {
@@ -82,6 +113,13 @@ export class AccountService {
     );
     const seasons = await this.client.from('seasons').select('id, label, starts_on, ends_on, hosting_offers_close_on, season_dates(kind, round_number, weekend_start)').order('starts_on', { ascending: false });
     this.seasons.set((seasons.data ?? []) as Season[]);
+    const tournaments = await this.client
+      .from('tournaments')
+      .select('id, name, category, date, half_day, max_teams, registration_opens_at, registration_closes_at, published, season_dates(kind, round_number), clubs(name)')
+      .order('date');
+    this.tournaments.set((tournaments.data ?? []) as unknown as TournamentRow[]);
+    const registrations = await this.client.from('registrations').select('id, tournament_id, team_id, category, status');
+    this.registrations.set((registrations.data ?? []) as Registration[]);
     const { data } = await this.client.from('user_roles').select('role').eq('role', 'admin').limit(1);
     this.isAdmin.set((data ?? []).length > 0);
   }
@@ -149,6 +187,34 @@ export class AccountService {
   /** Administrateur : supprime une équipe (et ses inscriptions). */
   async deleteTeam(id: string): Promise<string | null> {
     const { error } = await this.client.from('teams').delete().eq('id', id);
+    if (error) return error.message;
+    await this.refresh();
+    return null;
+  }
+
+  /** Inscrit une équipe à un tournoi. */
+  async register(tournamentId: string, teamId: string): Promise<string | null> {
+    const { error } = await this.client.from('registrations').insert({ tournament_id: tournamentId, team_id: teamId });
+    if (error) {
+      if (error.code === '23505') return 'Cette équipe est déjà inscrite à ce tournoi.';
+      if (error.code === '42501') return "Les inscriptions ne sont pas ouvertes pour ce tournoi, ou cette équipe n'est pas la tienne.";
+      return error.message;
+    }
+    await this.refresh();
+    return null;
+  }
+
+  /** Annule une inscription (tant que les inscriptions sont ouvertes, ou par l'administrateur). */
+  async cancelRegistration(id: string): Promise<string | null> {
+    const { error } = await this.client.from('registrations').delete().eq('id', id);
+    if (error) return error.message;
+    await this.refresh();
+    return null;
+  }
+
+  /** Administrateur : période d'inscription et publication d'un tournoi. */
+  async updateTournament(id: string, fields: { registration_opens_at: string | null; registration_closes_at: string | null; published: boolean }): Promise<string | null> {
+    const { error } = await this.client.from('tournaments').update(fields).eq('id', id);
     if (error) return error.message;
     await this.refresh();
     return null;
