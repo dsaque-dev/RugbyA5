@@ -114,4 +114,28 @@ describe('Nouveau tournoi : calendrier', () => {
     c['setCalendarDate']('s1|feria|3');
     expect((c['teams']() as { name: string; category: string }[])[0]).toMatchObject({ name: 'Amazones', category: 'OPEN_F' });
   });
+
+  it('choisir une équipe dans une ligne remplit nom, club, code et rang ; une équipe déjà prise n\'est plus proposée ailleurs', () => {
+    const c = setup();
+    c['setCalendarDate']('s1|open|5');
+    c['setCategory']('OPEN_M');
+    c['pickTeam'](3, 't3');
+    const rows = c['teams']() as { teamId: string; name: string; clubCode: string }[];
+    expect(rows[3]).toMatchObject({ teamId: 't3', name: 'Grizzlies', clubCode: 'FFB' });
+    expect(c['usedElsewhere']('t3', 0)).toBe(true);
+    expect(c['usedElsewhere']('t3', 3)).toBe(false);
+    expect([...c['chosen']()].sort()).toEqual(['t1', 't2', 't3']);
+    c['pickTeam'](3, '');
+    expect((c['teams']() as { name: string }[])[3]!.name).toBe('');
+    expect(c['chosenCount']()).toBe(2);
+  });
+
+  it('modifier le nom à la main détache la ligne de l\'équipe de la base', () => {
+    const c = setup();
+    c['setCalendarDate']('s1|open|5');
+    c['setCategory']('OPEN_M');
+    c['editRowName'](0, 'Autre équipe');
+    expect((c['teams']() as { teamId: string }[])[0]!.teamId).toBe('');
+    expect(c['chosenCount']()).toBe(1);
+  });
 });

@@ -7,6 +7,8 @@ import { dateLabel, frWeekend } from './season-calendar';
 import { TournamentService } from './tournament.service';
 
 interface TeamRow {
+  /** Équipe de la base retenue pour cette ligne (vide en saisie libre). */
+  teamId: string;
   name: string;
   club: string;
   clubCode: string;
@@ -80,7 +82,17 @@ interface TeamRow {
       <h3>Équipes ({{ format().teams }})</h3>
       @for (t of teams(); track $index) {
         <div class="team">
-          <input [value]="t.name" (input)="update($index, 'name', val($event))" [placeholder]="'Équipe ' + ($index + 1)" />
+          @if (candidates().length > 0) {
+            <select (change)="pickTeam($index, val($event))" [attr.aria-label]="'Équipe ' + ($index + 1)">
+              <option value="" [selected]="!t.teamId">Choisir une équipe…</option>
+              @for (c of candidates(); track c.team.id) {
+                <option [value]="c.team.id" [selected]="c.team.id === t.teamId" [disabled]="usedElsewhere(c.team.id, $index)">
+                  {{ c.team.name }} ({{ c.team.club.name }}){{ c.registered ? ' · inscrite' : '' }}
+                </option>
+              }
+            </select>
+          }
+          <input [value]="t.name" (input)="editRowName($index, val($event))" [placeholder]="candidates().length > 0 ? 'ou saisir une équipe' : 'Équipe ' + ($index + 1)" />
           <input [value]="t.club" (input)="update($index, 'club', val($event))" placeholder="Club" />
           <input [value]="t.clubCode" (input)="update($index, 'clubCode', val($event))" placeholder="Code club" />
           @if (format().feria) {
@@ -225,15 +237,51 @@ export class CreateTournament {
     if (picked.length === 0) return;
     const fit = this.availableFormats().filter((f) => f.teams === picked.length).sort((a, b) => Number(b.confirmed) - Number(a.confirmed))[0];
     if (fit && fit.key !== this.format().key) this.setFormat(fit.key);
-    const rows: TeamRow[] = picked.map((c) => ({
+    const manual = this.teams().filter((r) => !r.teamId && r.name.trim() !== '');
+    const rows: TeamRow[] = [...picked.map((c) => ({
+      teamId: c.team.id,
       name: c.team.name,
       club: c.team.club.name,
       clubCode: c.team.club.code,
       category: (c.category === 'M50' ? 'MIXTE' : c.category) as CategoryCode,
-      rank: String(this.acc.rankings().find((r) => r.team_id === c.team.id && r.category === c.team.category)?.rank ?? ''),
-    }));
+      rank: this.rankOf(c.team.id, c.team.category),
+    })), ...manual];
     const size = Math.max(this.format().teams, rows.length);
     this.teams.set([...rows, ...this.blank(size - rows.length)]);
+  }
+
+  private rankOf(teamId: string, category: string): string {
+    return String(this.acc.rankings().find((r) => r.team_id === teamId && r.category === category)?.rank ?? '');
+  }
+
+  /** Une équipe déjà retenue sur une autre ligne n'est plus proposée. */
+  protected usedElsewhere(teamId: string, row: number): boolean {
+    return this.teams().some((r, i) => i !== row && r.teamId === teamId);
+  }
+
+  /** Choix d'une équipe dans la liste d'une ligne : nom, club, code club, catégorie jouée et rang régional se remplissent. */
+  protected pickTeam(row: number, teamId: string): void {
+    const c = this.candidates().find((x) => x.team.id === teamId);
+    this.teams.update((ts) =>
+      ts.map((t, i) =>
+        i !== row
+          ? t
+          : c
+            ? { teamId, name: c.team.name, club: c.team.club.name, clubCode: c.team.club.code, category: (c.category === 'M50' ? 'MIXTE' : c.category) as CategoryCode, rank: this.rankOf(c.team.id, c.team.category) }
+            : { teamId: '', name: '', club: '', clubCode: '', category: 'MIXTE' as CategoryCode, rank: '' },
+      ),
+    );
+    this.syncChosen();
+  }
+
+  /** Modifier le nom à la main détache la ligne de l'équipe de la base. */
+  protected editRowName(row: number, value: string): void {
+    this.teams.update((ts) => ts.map((t, i) => (i === row ? { ...t, name: value, teamId: '' } : t)));
+    this.syncChosen();
+  }
+
+  private syncChosen(): void {
+    this.chosen.set(new Set(this.teams().map((r) => r.teamId).filter(Boolean)));
   }
 
   protected editName(value: string): void {
@@ -275,7 +323,7 @@ export class CreateTournament {
   }
 
   private blank(n: number): TeamRow[] {
-    return Array.from({ length: n }, () => ({ name: '', club: '', clubCode: '', category: 'MIXTE' as CategoryCode, rank: '' }));
+    return Array.from({ length: n }, () => ({ teamId: '', name: '', club: '', clubCode: '', category: 'MIXTE' as CategoryCode, rank: '' }));
   }
 
   protected setFormat(key: string): void {

@@ -70,3 +70,4 @@ h3.band { background: #4472c4; color: #fff; margin: .6rem 0 .3rem; padding: .25r
 .sheet-table tr.placement td { background: #f3f6fc; }
 @media (max-width: 800px) { .sheet .two { grid-template-columns: 1fr; } }
 @media print { header, nav.tabs, .no-print { display: none !important; } .sheet { font-size: 10px; } }
+.team select:first-child { grid-column: 1 / -1; }
