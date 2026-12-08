@@ -4,6 +4,7 @@ import { finalRanking, type MatchState } from '@rugby-a5/tournament';
 import { TEAM_CATEGORIES } from './account.service';
 import { formatTime } from './formats';
 import { ProgrammeSheet } from './programme-sheet';
+import { RegionalUpdate } from './regional-update';
 import { TournamentService } from './tournament.service';
 
 const STATUS_LABEL: Record<MatchState['status'], string> = {
@@ -15,7 +16,7 @@ const STATUS_LABEL: Record<MatchState['status'], string> = {
 
 @Component({
   selector: 'app-tournament-view',
-  imports: [ProgrammeSheet],
+  imports: [ProgrammeSheet, RegionalUpdate],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (svc.current(); as t) {
@@ -81,6 +82,7 @@ const STATUS_LABEL: Record<MatchState['status'], string> = {
             }
           }
         } @else {
+          <app-regional-update />
           <h3>Classement final</h3>
           <table>
             <thead><tr><th>Place</th><th>Équipe</th></tr></thead>

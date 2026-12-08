@@ -175,4 +175,13 @@ on conflict (season_id, category, team_id) do update
       tries = excluded.tries, participations = excluded.participations, through_round = excluded.through_round,
       computed_at = now();
 
+-- Ces totaux sont aussi les totaux de départ du calcul automatique (open joués ensuite avec l'application).
+insert into public.regional_base (season_id, category, team_id, points, tries_diff, tries, participations, through_round)
+select season_id, category, team_id, points, tries_diff, tries, participations, through_round
+from public.regional_rankings
+where through_round = 3
+on conflict (season_id, category, team_id) do update
+  set points = excluded.points, tries_diff = excluded.tries_diff, tries = excluded.tries,
+      participations = excluded.participations, through_round = excluded.through_round;
+
 commit;

@@ -13,7 +13,7 @@ export interface StoredTournament {
   host?: string;
   formatKey: string;
   assignment: Record<string, string>;
-  teams: { id: string; name: string; category?: string; club?: string; clubCode?: string }[];
+  teams: { id: string; name: string; category?: string; club?: string; clubCode?: string; /** Équipe de la base (inscriptions, classement régional). */ dbTeamId?: string }[];
   halfMinutes: number;
   transitionMinutes: number;
   startMinutes: number;
