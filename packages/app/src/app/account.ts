@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { TeamsList } from './teams-list';
 import { SeasonForm } from './season-form';
 import { AccountService, TEAM_CATEGORIES, type Club } from './account.service';
 
 @Component({
   selector: 'app-account',
-  imports: [SeasonForm],
+  imports: [SeasonForm, TeamsList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section>
@@ -28,11 +29,7 @@ import { AccountService, TEAM_CATEGORIES, type Club } from './account.service';
         </nav>
 
         @if (tab() === 'equipes') {
-          @for (t of acc.teams(); track t.id) {
-            <div class="card static"><strong>{{ t.name }}</strong><span>{{ labels[t.category] }} · {{ t.club.name }} ({{ t.club.code }})</span></div>
-          } @empty {
-            <p class="muted">Aucune équipe pour l'instant.</p>
-          }
+          <app-teams-list [teams]="mine()" />
           <h3>Nouvelle équipe</h3>
           <label>Code club <input [value]="clubCode()" (input)="clubCode.set(val($event))" /></label>
           <label>Nom de l'équipe <input [value]="teamName()" (input)="teamName.set(val($event))" placeholder="Funky Five Bears" /></label>
@@ -50,11 +47,7 @@ import { AccountService, TEAM_CATEGORIES, type Club } from './account.service';
             </select>
           </label>
           <p class="muted">{{ shown().length }} équipe(s)</p>
-          @for (t of shown(); track t.id) {
-            <div class="card static"><strong>{{ t.name }}</strong><span>{{ labels[t.category] }} · {{ t.club.name }} ({{ t.club.code }})</span></div>
-          } @empty {
-            <p class="muted">Aucune équipe.</p>
-          }
+          <app-teams-list [teams]="shown()" />
         } @else if (tab() === 'clubs' && acc.isAdmin()) {
           <label>Rechercher <input [value]="clubSearch()" (input)="clubSearch.set(val($event))" placeholder="Nom ou code" /></label>
           <p class="muted">{{ shownClubs().length }} club(s)</p>
@@ -107,6 +100,7 @@ export class Account {
   protected readonly labels = TEAM_CATEGORIES;
   protected readonly categories = Object.entries(TEAM_CATEGORIES);
   protected readonly tab = signal<'equipes' | 'toutes' | 'clubs' | 'saisons'>('equipes');
+  protected readonly mine = computed(() => this.acc.teams().slice().sort((a, b) => a.club.name.localeCompare(b.club.name) || a.category.localeCompare(b.category) || a.name.localeCompare(b.name)));
   protected readonly filter = signal('');
   protected readonly clubSearch = signal('');
   protected readonly addingClub = signal(false);

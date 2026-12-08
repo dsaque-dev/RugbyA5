@@ -137,4 +137,20 @@ export class AccountService {
     await this.refresh();
     return null;
   }
+
+  /** Modifie une équipe (le changement de club est réservé à l'administrateur par la base). */
+  async updateTeam(id: string, fields: { name: string; category: string; club_id?: string }): Promise<string | null> {
+    const { error } = await this.client.from('teams').update({ ...fields, name: fields.name.trim() }).eq('id', id);
+    if (error) return error.code === '23505' ? 'Ce club a déjà une équipe de ce nom dans cette catégorie.' : error.message;
+    await this.refresh();
+    return null;
+  }
+
+  /** Administrateur : supprime une équipe (et ses inscriptions). */
+  async deleteTeam(id: string): Promise<string | null> {
+    const { error } = await this.client.from('teams').delete().eq('id', id);
+    if (error) return error.message;
+    await this.refresh();
+    return null;
+  }
 }
