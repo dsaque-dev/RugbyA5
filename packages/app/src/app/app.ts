@@ -16,7 +16,7 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account';
   template: `
     <header>
       <button type="button" class="brand" (click)="go('home')">
-        <img src="logo-5.svg" alt="" width="32" height="32" />
+        <img src="logo-5.png" alt="" class="logo" />
         <span>Rugby à 5</span>
       </button>
       <nav>
