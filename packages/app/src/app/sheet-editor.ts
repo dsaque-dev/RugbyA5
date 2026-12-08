@@ -91,8 +91,8 @@ import { frDate } from './season-calendar';
         <strong>Signature du responsable de l'équipe :</strong>
         @if (signed(); as sg) {
           <app-signature-view [signature]="sg" label="Signature du responsable" />
-          <span class="muted">Signée le {{ sg.signed_at.slice(0, 10) }}</span>
-          @if (signatureState() === 'outdated') { <span class="warn no-print">La feuille a changé depuis la signature : à signer de nouveau.</span> }
+          <span class="muted">Signée le {{ fr(sg.signed_at.slice(0, 10)) }}</span>
+          @if (signatureState() === 'outdated') { <span class="warn">Signature caduque : la feuille a été modifiée après la signature (à signer de nouveau).</span> }
         } @else {
           <span class="muted">Pas encore signée.</span>
         }

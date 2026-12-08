@@ -19,6 +19,11 @@ const STATUS_LABEL: Record<MatchState['status'], string> = {
   played: 'Joué',
 };
 
+/** Première lettre en minuscule, le reste intact (« Capitaine Les Tuches » → « capitaine Les Tuches »). */
+export function lowerFirst(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
 @Component({
   selector: 'app-tournament-view',
   imports: [ProgrammeSheet, RegionalUpdate, SignaturePad, SignatureView],
@@ -172,7 +177,7 @@ export class TournamentView {
 
   /** « Signé : capitaine A, arbitre » : visible de tous (repère du journal, sans le tracé). */
   protected signedSummary(m: MatchState): string {
-    const done = this.signRoles.filter((r) => m.signatures[r] === 'valid').map((r) => this.signLabel(m, r).toLowerCase());
+    const done = this.signRoles.filter((r) => m.signatures[r] === 'valid').map((r) => lowerFirst(this.signLabel(m, r)));
     return done.length > 0 ? `Match signé : ${done.join(', ')}.` : '';
   }
 

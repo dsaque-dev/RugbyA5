@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { AccountService, TEAM_CATEGORIES } from './account.service';
+import { sheetSignatureState } from './signature';
 import { SHEET_STATUS, sheetWarnings } from './match-sheet';
 import { SheetEditor } from './sheet-editor';
 import { tournamentTitle, tournamentWhen } from './tournament-label';
@@ -16,6 +17,7 @@ import { tournamentTitle, tournamentWhen } from './tournament-label';
         <div class="reg">
           <span><strong>{{ r.team }}</strong> <span class="muted">({{ r.club }} · {{ r.categoryLabel }})</span></span>
           <span class="status">{{ r.status }}</span>
+          @if (r.signature === 'outdated') { <span class="warn">Signature caduque</span> } @else if (r.signature === 'none' && r.sent) { <span class="warn">Non signée</span> }
           <span class="muted">{{ r.count }} joueur(s){{ r.warnings ? ' · ' + r.warnings + ' alerte(s)' : '' }}</span>
           <button type="button" class="link" (click)="toggle(r.id)">{{ open() === r.id ? 'Fermer' : 'Ouvrir' }}</button>
         </div>
@@ -52,6 +54,8 @@ export class SheetsOrganizer {
               category: r.category,
               categoryLabel: TEAM_CATEGORIES[r.category] ?? r.category,
               status: sheet ? SHEET_STATUS[sheet.status] : 'Non commencée',
+              signature: sheet ? sheetSignatureState(sheet) : 'none',
+              sent: !!sheet && sheet.status !== 'draft',
               count: sheet ? sheet.players.length : 0,
               warnings: sheet ? sheetWarnings(r.category, sheet, t.date).length : 0,
             }];
