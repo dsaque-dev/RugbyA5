@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cleanSheet } from './match-sheet';
-import { contentHash, isSignatureValid, simplifyStrokes, strokesToPath } from './signature';
+import { contentHash, isSignatureValid, sheetSignatureState, simplifyStrokes, strokesToPath } from './signature';
 
 describe('signature dessinée', () => {
   it('arrondit les points et retire les répétitions', () => {
@@ -37,5 +37,16 @@ describe('signature dessinée', () => {
     })));
     expect(contentHash(fromDb)).toBe(contentHash(a));
     expect(contentHash(cleanSheet({ ...a, coach: { ...a.coach, first_name: 'X' } }))).not.toBe(contentHash(a));
+  });
+});
+
+describe("état de la signature d'une feuille", () => {
+  const base = { players: [{ last_name: 'DUPONT', first_name: 'Jean', licence: '1995031123456', minor: false, captain: true }], referees: [], coach: { last_name: '', first_name: '', licence: '', qualified: '' } } as never as Parameters<typeof sheetSignatureState>[0];
+  const sig = (hash: string) => ({ strokes: [], width: 1, height: 1, signed_at: '2026-12-08T10:00:00Z', content_hash: hash });
+  it('absente, à jour, puis caduque quand la feuille change', () => {
+    expect(sheetSignatureState({ ...base, signature: null })).toBe('none');
+    const valid = { ...base, signature: sig(contentHash(cleanSheet(base))) };
+    expect(sheetSignatureState(valid)).toBe('valid');
+    expect(sheetSignatureState({ ...valid, players: [...base.players, { ...base.players[0]!, last_name: 'MARTIN' }] })).toBe('outdated');
   });
 });
