@@ -128,6 +128,15 @@ describe('responsable d\'équipe', () => {
     expect(new Date(rows[0]!.registered_at).getFullYear()).toBeGreaterThan(2020);
   });
 
+  it('annule son inscription tant que les inscriptions sont ouvertes, plus après la clôture', async () => {
+    await as(MANAGER, 'insert into public.registrations (tournament_id, team_id) values ($1, $2)', [tournamentId, teamId]);
+    expect(await as(OTHER, 'delete from public.registrations where tournament_id = $1 returning id', [tournamentId])).toHaveLength(0);
+    await db.query("update public.tournaments set registration_closes_at = now() - interval '1 minute' where id = $1", [tournamentId]);
+    expect(await as(MANAGER, 'delete from public.registrations where tournament_id = $1 returning id', [tournamentId])).toHaveLength(0);
+    await db.query("update public.tournaments set registration_closes_at = now() + interval '1 day' where id = $1", [tournamentId]);
+    expect(await as(MANAGER, 'delete from public.registrations where tournament_id = $1 returning id', [tournamentId])).toHaveLength(1);
+  });
+
   it('ne peut pas inscrire l\'équipe d\'un autre', async () => {
     await rejected(OTHER, 'insert into public.registrations (tournament_id, team_id) values ($1, $2)', [tournamentId, teamId]);
   });

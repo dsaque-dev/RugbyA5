@@ -73,3 +73,9 @@ L'envoi d'e-mails par défaut de Supabase est limité à quelques messages par h
 ## Données de la saison 2026/2027
 
 `supabase/seed/saison_2026_2027.sql` crée la saison, ses 17 dates (10 opens, 6 férias, la finale), les clubs organisateurs et les 61 tournois attribués d'après le tableau de la ligue (mise à jour du 17/11/2026). À lancer une fois dans le SQL Editor, après la migration ; il peut être relancé sans créer de doublon. Les codes club commencent par `PROV-` : à remplacer par les vrais codes dans la table `clubs`.
+
+## Migrations suivantes
+
+Chaque nouvelle migration (dossier `supabase/migrations/`) se colle dans le SQL Editor, une seule fois, dans l'ordre des dates.
+
+- `20261208120000_registration_cancel.sql` : un responsable d'équipe peut annuler l'inscription de son équipe tant que les inscriptions sont ouvertes.
