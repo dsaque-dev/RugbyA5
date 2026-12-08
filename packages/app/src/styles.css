@@ -1,14 +1,14 @@
 :root { font-family: system-ui, sans-serif; color: #1b1f24; background: #f4f6f8; }
 body { margin: 0; }
-header { display: flex; justify-content: space-between; align-items: center; padding: .6rem 1rem; background: #0b5d3b; color: #fff; }
+header { display: flex; justify-content: space-between; align-items: center; padding: .6rem 1rem; background: #002348; color: #fff; }
 h1 { font-size: 1.1rem; margin: 0; }
 main { max-width: 760px; margin: 0 auto; padding: 1rem; }
 h2 { margin: .5rem 0; } h3 { margin: 1rem 0 .4rem; }
 label { display: block; margin: .6rem 0; font-size: .9rem; }
 input, select { display: block; width: 100%; box-sizing: border-box; padding: .5rem; font-size: 1rem; margin-top: .2rem; }
 button { font-size: 1rem; padding: .5rem .8rem; border: 1px solid #b5bcc4; border-radius: 6px; background: #fff; margin: .2rem .2rem .2rem 0; }
-button.primary { background: #0b5d3b; color: #fff; border-color: #0b5d3b; }
-button.link { border: 0; background: none; color: #0b5d3b; text-decoration: underline; padding: .3rem; }
+button.primary { background: #002348; color: #fff; border-color: #002348; }
+button.link { border: 0; background: none; color: #002348; text-decoration: underline; padding: .3rem; }
 header button.link { color: #fff; }
 button.danger { color: #a11; }
 button:disabled { opacity: .5; }
@@ -18,7 +18,7 @@ button:disabled { opacity: .5; }
 .team .rank { width: auto; }
 .muted { color: #5c6670; font-size: .85rem; }
 .warn { color: #a15000; background: #fff3e0; padding: .4rem .6rem; border-radius: 6px; }
-.tabs button.active { background: #0b5d3b; color: #fff; }
+.tabs button.active { background: #002348; color: #fff; }
 .match { background: #fff; border-radius: 8px; padding: .6rem .8rem; margin-bottom: .6rem; border: 1px solid #dde2e7; }
 .match.played { border-color: #2e9b63; border-left: 6px solid #2e9b63; background: #eaf7f0; }
 .match .status { padding: .1rem .55rem; border-radius: 999px; font-weight: 600; background: #e5e8eb; color: #3a424a; }
@@ -40,11 +40,11 @@ tr.pending td { color: #8a949e; font-style: italic; }
 .card.static { border: 1px solid #b5bcc4; border-radius: 6px; margin: .3rem 0; flex-direction: column; gap: .2rem; background: #fff; }
 .tabs { display: flex; gap: .3rem; border-bottom: 2px solid #d5dae0; margin: .8rem 0; }
 .tabs button { border: 0; border-radius: 6px 6px 0 0; margin: 0; background: none; color: #444; }
-.tabs button.active { background: #0b5d3b; color: #fff; }
+.tabs button.active { background: #002348; color: #fff; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .8rem; }
 table.calendar { border-collapse: collapse; margin-top: .5rem; width: 100%; }
 table.calendar th, table.calendar td { text-align: left; padding: .25rem .5rem; border-top: 1px solid #e3e7eb; }
-table.calendar th { width: 4rem; color: #0b5d3b; }
+table.calendar th { width: 4rem; color: #002348; }
 table.calendar tr.feria th { color: #8a5a00; }
 table.calendar tr.final { font-weight: 600; }
 table.clubs th, table.clubs td { vertical-align: middle; }
@@ -53,9 +53,9 @@ table.clubs th { width: auto; }
 table.clubs input { margin: 0; padding: .3rem; }
 .banner { background: #fdecec; border: 1px solid #e3a0a0; color: #8a1c1c; padding: .6rem .8rem; border-radius: 6px; margin: .5rem 0; }
 button.suggestion { display: block; width: 100%; text-align: left; margin: .15rem 0; }
-.picked { color: #0b5d3b; font-weight: 600; }
+.picked { color: #002348; font-weight: 600; }
 .reg { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .3rem 0; border-top: 1px solid #e3e7eb; }
-.reg .status { color: #0b5d3b; font-weight: 600; white-space: nowrap; }
+.reg .status { color: #002348; font-weight: 600; white-space: nowrap; }
 label.inline { display: flex; align-items: center; gap: .4rem; }
 label.inline input { width: auto; margin: 0; }
 .sheet { font-size: .9rem; }
