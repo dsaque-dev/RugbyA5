@@ -19,11 +19,11 @@ import { AccountService, TEAM_CATEGORIES } from './account.service';
           <button type="button" class="link" (click)="acc.signOut()">Se déconnecter</button></p>
 
         <nav class="tabs">
-          <button type="button" [class.active]="tab() === 'equipes'" (click)="go('equipes')\">Mes équipes</button>
+          <button type="button" [class.active]="tab() === 'equipes'" (click)="go('equipes')">Mes équipes</button>
           @if (acc.isAdmin()) {
-            <button type="button" [class.active]="tab() === 'toutes'" (click)="go('toutes')\">Toutes les équipes</button>
-            <button type="button" [class.active]="tab() === 'clubs'" (click)="go('clubs')\">Clubs</button>
-            <button type="button" [class.active]="tab() === 'saisons'" (click)="go('saisons')\">Saisons</button>
+            <button type="button" [class.active]="tab() === 'toutes'" (click)="go('toutes')">Toutes les équipes</button>
+            <button type="button" [class.active]="tab() === 'clubs'" (click)="go('clubs')">Clubs</button>
+            <button type="button" [class.active]="tab() === 'saisons'" (click)="go('saisons')">Saisons</button>
           }
         </nav>
 
