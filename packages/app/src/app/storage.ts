@@ -11,6 +11,8 @@ export interface StoredTournament {
   dateLabel?: string;
   season?: string;
   host?: string;
+  /** Tournoi correspondant dans la base (calendrier) : permet de synchroniser le journal et de le publier. */
+  dbTournamentId?: string;
   formatKey: string;
   assignment: Record<string, string>;
   teams: { id: string; name: string; category?: string; club?: string; clubCode?: string; /** Équipe de la base (inscriptions, classement régional). */ dbTeamId?: string }[];

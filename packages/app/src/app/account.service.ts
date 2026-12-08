@@ -67,6 +67,18 @@ export interface ClubMember {
   profiles: { email: string; display_name: string } | null;
 }
 
+/** Tournoi publié, visible par tous ; « live » est renseigné quand son programme est publié. */
+export interface PublicTournamentRow {
+  id: string;
+  name: string;
+  category: string | null;
+  date: string;
+  half_day: 'morning' | 'afternoon';
+  live: string | null;
+  season_dates: { kind: string; round_number: number };
+  clubs: { name: string } | null;
+}
+
 export interface Registration {
   id: string;
   tournament_id: string;
@@ -137,6 +149,8 @@ export class AccountService {
   });
   readonly registrations = signal<Registration[]>([]);
   readonly offers = signal<HostingOffer[]>([]);
+  /** Tournois publiés : lisibles sans compte. */
+  readonly publicTournaments = signal<PublicTournamentRow[]>([]);
   /** Représentants de club : les siens, ou tous pour l'administrateur. */
   readonly members = signal<ClubMember[]>([]);
   /** Clubs dont l'utilisateur est représentant. */
@@ -175,8 +189,19 @@ export class AccountService {
     this.standings.set((data ?? []) as Standing[]);
   }
 
+  /** Charge les tournois publiés (sans connexion). */
+  async loadPublicTournaments(): Promise<void> {
+    const { data } = await this.client
+      .from('tournaments')
+      .select('id, name, category, date, half_day, live:setup->>formatKey, season_dates(kind, round_number), clubs(name)')
+      .eq('published', true)
+      .order('date');
+    this.publicTournaments.set((data ?? []) as unknown as PublicTournamentRow[]);
+  }
+
   async refresh(): Promise<void> {
     await this.loadStandings();
+    await this.loadPublicTournaments();
     const clubs = await this.client.from('clubs').select('id, code, name').order('name');
     this.clubs.set((clubs.data ?? []) as Club[]);
     const teams = await this.client.from('teams').select('id, name, category, manager_id, clubs(id, code, name)').order('name');
