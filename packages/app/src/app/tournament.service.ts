@@ -38,6 +38,10 @@ export class TournamentService {
   readonly list = signal<StoredTournament[]>([]);
   readonly current = signal<StoredTournament | null>(null);
   private readonly events = signal<TournamentEvent[]>([]);
+  /** Événements dont on sait qu'ils sont dans la base. */
+  private readonly confirmed = signal<ReadonlySet<string>>(new Set());
+  /** Modifications saisies sur l'appareil et pas encore parties. */
+  readonly pending = computed(() => (this.current()?.dbTournamentId ? this.events().filter((e) => !this.confirmed().has(e.id)).length : 0));
 
   readonly setup = computed(() => (this.current() ? toSetup(this.current()!) : null));
   readonly state = computed<TournamentState | null>(() => {
@@ -66,6 +70,7 @@ export class TournamentService {
     this.events.set(await this.store.listEvents(id));
     this.signatures.set(await this.store.listSignatures(id));
     this.readOnly.set(false);
+    this.confirmed.set(new Set());
     this.current.set(t);
     // Scores saisis hors ligne avant la fermeture de l'appli : ils partent dès l'ouverture du tournoi.
     void this.sync();
@@ -114,6 +119,10 @@ export class TournamentService {
   private readonly autoSync = (() => {
     if (typeof window === 'undefined') return;
     const run = (): void => void this.sync();
+    // Nouvel essai régulier tant que des modifications attendent.
+    setInterval(() => {
+      if (this.pending() > 0 && !this.readOnly()) run();
+    }, 20_000);
     window.addEventListener('online', run);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') run();
@@ -126,6 +135,7 @@ export class TournamentService {
     const res = await this.remote.sync(t, this.events());
     this.syncMessage.set(res.error ?? '');
     if (!res.events) return;
+    this.confirmed.update((c) => new Set([...c, ...res.events!.map((e) => e.id)]));
     for (const e of res.received) await this.store.addEvent(t.id, e);
     if (res.received.length > 0) this.events.set(res.events);
     await this.syncSignatures(t);

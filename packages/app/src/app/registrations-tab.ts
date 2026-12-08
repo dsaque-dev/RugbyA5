@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ConfirmService } from './confirm';
 import { AccountService, registrationOpen, TEAM_CATEGORIES, type Team, type TournamentRow } from './account.service';
 import { SHEET_STATUS } from './match-sheet';
 import { SheetEditor } from './sheet-editor';
@@ -55,6 +56,7 @@ const STATUS: Record<string, string> = { registered: 'Inscrite', accepted: 'Acce
 })
 export class RegistrationsTab {
   private readonly acc = inject(AccountService);
+  private readonly dialog = inject(ConfirmService);
   protected readonly message = signal('');
   protected readonly openSheet = signal<string | null>(null);
   protected readonly title = tournamentTitle;
@@ -107,7 +109,7 @@ export class RegistrationsTab {
   }
 
   protected async cancel(id: string): Promise<void> {
-    if (!confirm("Annuler l'inscription de cette équipe ?")) return;
+    if (!(await this.dialog.ask("Annuler l'inscription de cette équipe ?", "Annuler l'inscription", true))) return;
     this.message.set((await this.acc.cancelRegistration(id)) ?? '');
   }
 }

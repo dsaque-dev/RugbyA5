@@ -3,6 +3,7 @@ import { placementPlaces, type Side } from '@rugby-a5/rules';
 import { finalRanking, type MatchState, type SignRole } from '@rugby-a5/tournament';
 import { TEAM_CATEGORIES } from './account.service';
 import { formatTime } from './formats';
+import { syncIndicator } from './sync-indicator';
 import { frDate } from './season-calendar';
 import { SignaturePad } from './signature-pad';
 import { SignatureView } from './signature-view';
@@ -31,9 +32,7 @@ const STATUS_LABEL: Record<MatchState['status'], string> = {
           <p class="muted">Lecture seule · mise à jour automatique toutes les 30 secondes.
             <button type="button" class="link" (click)="svc.reloadPublic()">Actualiser</button></p>
         } @else if (t.dbTournamentId) {
-          <p class="muted">{{ syncLabel() }}
-            <button type="button" class="link" (click)="svc.sync()">Synchroniser</button></p>
-          @if (svc.syncMessage()) { <p class="warn">{{ svc.syncMessage() }}</p> }
+          <p class="sync" [class.ok]="indicator().tone === 'ok'" [class.alert]="indicator().tone === 'alert'" role="status">{{ indicator().text }}</p>
         }
         <nav class="tabs">
           <button type="button" [class.active]="tab() === 'programme'" (click)="tab.set('programme')">Programme</button>
@@ -189,10 +188,7 @@ export class TournamentView {
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 
-  protected readonly syncLabel = computed(() => {
-    const status = this.svc.syncStatus();
-    return status === 'syncing' ? 'Synchronisation…' : status === 'ok' ? 'Synchronisé avec la ligue.' : status === 'error' ? 'Synchronisation en échec : les scores restent sur cet appareil.' : status === 'offline' ? 'Hors connexion : les scores restent sur l\'appareil et partiront au retour du réseau.' : status === 'signedout' ? 'Non synchronisé : connecte-toi pour envoyer les scores.' : 'Tournoi de la ligue : les scores sont envoyés dès que tu es connecté.';
-  });
+  protected readonly indicator = computed(() => syncIndicator(this.svc.syncStatus(), this.svc.pending()));
   protected readonly tab = signal<'programme' | 'matchs' | 'classements'>('programme');
 
   protected readonly slots = computed(() => {

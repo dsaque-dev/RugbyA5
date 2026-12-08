@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
-import { composePools, recommendHalfMinutes, seededRandom, type CategoryCode } from '@rugby-a5/rules';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { composePools, recommendHalfMinutes, refereeClubConflicts, seededRandom, type CategoryCode } from '@rugby-a5/rules';
 import { CATEGORY_LABELS, FORMATS, programFor, type FormatChoice } from './formats';
 import type { StoredTournament } from './storage';
 import { AccountService, TEAM_CATEGORIES } from './account.service';
-import { defaultStart } from './hosting';
+import { ConfirmService } from './confirm';
+import { defaultStart, weekendDay } from './hosting';
 import { dateLabel, frWeekend } from './season-calendar';
 import { TournamentService } from './tournament.service';
 
@@ -139,6 +140,10 @@ interface TeamRow {
 })
 export class CreateTournament {
   private readonly svc = inject(TournamentService);
+  private readonly dialog = inject(ConfirmService);
+  /** Tournoi attribué dont on prépare le programme : date, catégorie, jour et heure sont préremplis. */
+  readonly forTournament = input<string | null>(null);
+  private preparedFor = '';
   readonly created = output<void>();
 
   protected readonly formats = FORMATS;
@@ -152,6 +157,20 @@ export class CreateTournament {
   protected readonly nameTouched = signal(false);
   protected readonly chosen = signal<ReadonlySet<string>>(new Set());
   private readonly acc = inject(AccountService);
+
+  constructor() {
+    effect(() => {
+      const id = this.forTournament();
+      const t = id ? this.acc.tournaments().find((x) => x.id === id) : undefined;
+      const entry = t ? this.calendar().find((d) => d.kind === t.season_dates.kind && d.round === t.season_dates.round_number && (t.date === d.saturday || t.date === weekendDay(d.saturday, 'sunday'))) : undefined;
+      if (!t || !entry || this.preparedFor === t.id) return;
+      this.preparedFor = t.id;
+      untracked(() => {
+        this.setCalendarDate(entry.id);
+        if (t.category) this.setCategory(t.category);
+      });
+    });
+  }
 
   /** Dates du calendrier de la saison, filtrées par type quand il est choisi. */
   protected readonly calendar = computed(() =>
@@ -382,6 +401,14 @@ export class CreateTournament {
         })),
         seededRandom(seed),
       );
+      const clash = refereeClubConflicts(program, assignment, rows.map((r, i) => ({ id: ids[i]!, ...(r.club.trim() ? { club: r.club.trim().toLowerCase() } : {}) })));
+      if (clash.length > 0) {
+        const ok = await this.dialog.ask(
+          `Avec ces équipes, ${clash.length} match${clash.length > 1 ? 's seraient arbitrés' : ' serait arbitré'} par une équipe du même club qu'une des équipes qui jouent, et le tirage ne peut pas l'éviter. Continuer quand même ?`,
+          'Continuer',
+        );
+        if (!ok) return;
+      }
       const [h, m] = this.start().split(':').map(Number);
       const stored: StoredTournament = {
         id: crypto.randomUUID(),
@@ -406,6 +433,16 @@ export class CreateTournament {
         seed,
         createdAt: new Date().toISOString(),
       };
+      const published = this.linked() && this.acc.publicTournaments().some((p) => p.id === this.linked()!.id && p.live);
+      const onDevice = this.linked() && this.svc.list().some((l) => l.dbTournamentId === this.linked()!.id);
+      if (published || onDevice) {
+        const ok = await this.dialog.ask(
+          'Un programme existe déjà pour ce tournoi (publié ou sur un autre appareil). Le créer de nouveau le remplacera, scores compris. Continuer ?',
+          'Remplacer le programme',
+          true,
+        );
+        if (!ok) return;
+      }
       await this.svc.create(stored);
       this.created.emit();
     } catch (e) {

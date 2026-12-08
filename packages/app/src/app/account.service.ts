@@ -176,6 +176,11 @@ export class AccountService {
     return this.clubs().filter((c) => ids.has(c.id));
   });
   /** Organisateur d'au moins un tournoi (ou administrateur) : voit les feuilles de match des équipes inscrites. */
+  /** Peut préparer le programme de ce tournoi : administrateur ou club organisateur de ce tournoi. */
+  canPrepare(tournamentId: string): boolean {
+    return this.isAdmin() || this.roles().some((r) => r.role === 'organizer' && r.tournament_id === tournamentId);
+  }
+
   readonly organizes = computed(() => this.isAdmin() || this.roles().some((r) => r.role === 'organizer'));
   readonly signedIn = computed(() => this.email() !== null);
   /** Peut créer et saisir des tournois : connecté, administrateur, organisateur ou table de marque. */
