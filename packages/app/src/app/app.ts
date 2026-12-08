@@ -73,7 +73,14 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account' | 'admi
                 <strong>{{ publicTitle(t) }}</strong>
                 <span>{{ fr(t.date) }}, {{ t.half_day === 'morning' ? 'matin' : 'après-midi' }}{{ t.clubs ? ' · ' + t.clubs.name : '' }}{{ t.venue ? ' · ' + t.venue : '' }}{{ t.live ? ' · suivre les scores' : ' · programme à venir' }}</span>
               </button>
-            } @empty {
+            }
+            @for (t of localWeek(); track t.id) {
+              <button type="button" class="card" (click)="svc.open(t.id)">
+                <strong>{{ t.name }}</strong>
+                <span>{{ fr(t.date) }} · programme sur cet appareil</span>
+              </button>
+            }
+            @if (thisWeek().length === 0 && localWeek().length === 0) {
               <p class="muted">Aucun tournoi prévu dans les 7 prochains jours.</p>
             }
           </section>
@@ -178,7 +185,12 @@ export class App implements OnInit {
     return [...codes].map((code) => ({ code, label: TEAM_CATEGORIES[code] ?? code }));
   });
   /** Tournois de l'appareil qui ne correspondent à aucun tournoi du calendrier. */
-  protected readonly offCalendar = computed(() => this.svc.list().filter((l) => !l.dbTournamentId));
+  protected readonly offCalendar = computed(() => {
+    const published = new Set(this.acc.publicTournaments().map((t) => t.id));
+    return this.svc.list().filter((l) => !l.dbTournamentId || !published.has(l.dbTournamentId));
+  });
+  /** Tournois de l'appareil de la semaine que la liste publique ne montre pas (programme pas encore publié). */
+  protected readonly localWeek = computed(() => upcomingTournaments(this.offCalendar(), this.today()));
 
   ngOnInit(): void {
     void this.svc.refresh();

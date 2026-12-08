@@ -87,16 +87,16 @@ export function lowerFirst(text: string): string {
                         <strong>Signatures</strong>
                         <div class="sign-grid">
                           @for (r of signRoles; track r) {
-                            <div class="sign-slot" [class.done]="m.signatures[r] === 'valid'" [class.stale]="m.signatures[r] === 'outdated'">
+                            <div class="sign-slot" role="button" tabindex="0" [attr.aria-label]="(svc.signatureOf(m.id, r) ? 'Refaire la signature : ' : 'Signer : ') + signLabel(m, r)" [class.active]="signing()?.matchId === m.id && signing()?.role === r" (click)="signing.set({ matchId: m.id, role: r })" (keydown.enter)="signing.set({ matchId: m.id, role: r })" [class.done]="m.signatures[r] === 'valid'" [class.stale]="m.signatures[r] === 'outdated'">
                               <span class="sign-who">{{ signLabel(m, r) }}</span>
                               @if (svc.signatureOf(m.id, r); as sg) {
                                 <app-signature-view [signature]="sg.signature" [label]="signLabel(m, r)" />
                                 @if (m.signatures[r] === 'valid') { <span class="sign-state ok">✓ signée</span> } @else { <span class="sign-state warn">Score modifié : à signer de nouveau</span> }
                               } @else {
-                                <span class="sign-empty">Pas encore signée</span>
+                                <span class="sign-empty">Toucher ici pour signer</span>
                               }
                               @if (signing()?.matchId !== m.id || signing()?.role !== r) {
-                                <button type="button" (click)="signing.set({ matchId: m.id, role: r })">{{ svc.signatureOf(m.id, r) ? 'Refaire' : 'Signer' }}</button>
+                                <span class="sign-hint">{{ svc.signatureOf(m.id, r) ? 'Toucher pour refaire' : 'Toucher pour signer' }}</span>
                               }
                             </div>
                           }
