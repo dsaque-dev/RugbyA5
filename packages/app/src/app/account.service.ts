@@ -103,6 +103,7 @@ export interface Registration {
   team_id: string;
   category: string;
   status: string;
+  registered_at: string;
 }
 
 /** Les inscriptions sont ouvertes entre les deux horaires du tournoi (une clôture est obligatoire). */
@@ -251,7 +252,7 @@ export class AccountService {
       .select('id, season_date_id, name, category, date, half_day, venue, max_teams, registration_opens_at, registration_closes_at, published, season_dates(kind, round_number), clubs(name)')
       .order('date');
     this.tournaments.set((tournaments.data ?? []) as unknown as TournamentRow[]);
-    const registrations = await this.client.from('registrations').select('id, tournament_id, team_id, category, status');
+    const registrations = await this.client.from('registrations').select('id, tournament_id, team_id, category, status, registered_at');
     this.registrations.set((registrations.data ?? []) as Registration[]);
     const sheets = await this.client.from('match_sheets').select('id, tournament_id, team_id, players, referees, coach, signature, status, verified_at');
     this.sheets.set((sheets.data ?? []) as unknown as MatchSheet[]);
@@ -350,6 +351,15 @@ export class AccountService {
   /** Annule une inscription (tant que les inscriptions sont ouvertes, ou par l'administrateur). */
   async cancelRegistration(id: string): Promise<string | null> {
     const { error } = await this.client.from('registrations').delete().eq('id', id);
+    if (error) return error.message;
+    await this.refresh();
+    return null;
+  }
+
+  /** Administrateur ou organisateur : change le statut de plusieurs inscriptions (acceptée, liste d'attente, refusée). */
+  async setRegistrationStatus(ids: readonly string[], status: 'registered' | 'accepted' | 'waiting' | 'declined'): Promise<string | null> {
+    if (ids.length === 0) return null;
+    const { error } = await this.client.from('registrations').update({ status }).in('id', [...ids]);
     if (error) return error.message;
     await this.refresh();
     return null;

@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { AccountService, registrationOpen, type TournamentRow } from './account.service';
+import { FORMATS } from './formats';
+import { fittingSize, proposeSelection } from './selection';
 import { frDate } from './season-calendar';
 import { fromLocalInput, searchMatches, toLocalInput, tournamentTitle, tournamentWhen } from './tournament-label';
 
@@ -32,8 +34,48 @@ import { fromLocalInput, searchMatches, toLocalInput, tournamentTitle, tournamen
             <tr>
               <td>{{ title(t) }}<br /><span class="muted">{{ when(t) }}{{ t.clubs ? ' · ' + t.clubs.name : '' }}</span></td>
               <td>{{ state(t) }}<br /><span class="muted">{{ count(t.id) }} inscrite(s)</span></td>
-              <td class="actions"><button type="button" class="link" (click)="edit(t)">Modifier</button></td>
+              <td class="actions">
+                <button type="button" class="link" (click)="edit(t)">Modifier</button>
+                <button type="button" class="link" (click)="toggleRegs(t.id)">{{ detail() === t.id ? 'Masquer les inscriptions' : 'Gérer les inscriptions' }}</button>
+              </td>
             </tr>
+            @if (detail() === t.id) {
+              <tr>
+                <td colspan="3">
+                  <div class="regs">
+                    <p>{{ summary(t) }}</p>
+                    @if (regs(t.id).length > 0) {
+                      <label>Équipes à retenir
+                        <select (change)="target.set(+val($event))">
+                          @for (n of sizes(t); track n) { <option [value]="n" [selected]="n === targetSize(t)">{{ n }} équipes</option> }
+                        </select>
+                      </label>
+                      <button type="button" class="primary" [disabled]="!targetSize(t)" (click)="select(t)">{{ selectLabel(t) }}</button>
+                      <table class="calendar clubs">
+                        <thead><tr><th>#</th><th>Équipe</th><th>Club</th><th>Inscrite le</th><th>Statut</th><th></th></tr></thead>
+                        <tbody>
+                          @for (r of regs(t.id); track r.id; let i = $index) {
+                            <tr>
+                              <td>{{ i + 1 }}</td>
+                              <td>{{ r.team }}</td>
+                              <td>{{ r.club }}</td>
+                              <td>{{ r.at }}</td>
+                              <td>{{ statusLabel(r.status) }}</td>
+                              <td class="actions">
+                                <button type="button" class="link" (click)="setStatus(r.id, 'accepted')">Retenir</button>
+                                <button type="button" class="link" (click)="setStatus(r.id, 'waiting')">Attente</button>
+                                <button type="button" class="link danger" (click)="setStatus(r.id, 'declined')">Refuser</button>
+                              </td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                      <p class="muted">Quand les équipes retenues sont prêtes, prépare le programme depuis Tournois : elles sont déjà cochées.</p>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
           }
         }
       </tbody>
@@ -50,6 +92,8 @@ export class TournamentsAdmin {
   protected readonly closes = signal('');
   protected readonly published = signal(false);
   protected readonly message = signal('');
+  protected readonly detail = signal<string | null>(null);
+  protected readonly target = signal<number | null>(null);
 
   protected readonly shown = computed(() => {
     const q = this.search();
@@ -73,6 +117,64 @@ export class TournamentsAdmin {
     if (!t.registration_closes_at) return 'Publié, sans période d\'inscription';
     if (registrationOpen(t)) return `Ouvertes jusqu'au ${frDate(t.registration_closes_at.slice(0, 10))}`;
     return new Date(t.registration_closes_at) < new Date() ? 'Clôturées' : `Ouvrent le ${frDate((t.registration_opens_at ?? '').slice(0, 10))}`;
+  }
+
+  protected toggleRegs(id: string): void {
+    this.detail.update((d) => (d === id ? null : id));
+    this.target.set(null);
+  }
+
+  /** Inscriptions actives d'un tournoi (hors refusées), dans l'ordre d'arrivée. */
+  protected regs(id: string) {
+    return this.acc
+      .registrations()
+      .filter((r) => r.tournament_id === id && r.status !== 'declined')
+      .flatMap((r) => {
+        const team = this.acc.teams().find((x) => x.id === r.team_id);
+        return team ? [{ id: r.id, team: team.name, club: team.club.name, clubId: team.club.id, at: r.registered_at, status: r.status }] : [];
+      })
+      .sort((a, b) => a.at.localeCompare(b.at))
+      .map((r) => ({ ...r, at: new Date(r.at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }), raw: r.at }));
+  }
+
+  protected sizes(t: TournamentRow): number[] {
+    const feria = t.season_dates.kind === 'feria';
+    return [...new Set(FORMATS.filter((f) => f.feria === feria).map((f) => f.teams))].sort((a, b) => a - b);
+  }
+
+  /** Nombre d'équipes visé : le choix de l'administrateur, sinon la taille exacte ou la plus grande qui tient. */
+  protected targetSize(t: TournamentRow): number | null {
+    return this.target() ?? fittingSize(this.regs(t.id).length, this.sizes(t)).size;
+  }
+
+  protected summary(t: TournamentRow): string {
+    const n = this.regs(t.id).length;
+    if (n === 0) return 'Aucune inscription pour le moment.';
+    const fit = fittingSize(n, this.sizes(t));
+    if (fit.exact) return `${n} équipes inscrites : correspond à un format, il suffit de valider.`;
+    return fit.size ? `${n} équipes inscrites : aucun format à ${n}. Retenir ${fit.size} équipes (une par club, puis premier arrivé, premier servi) ; les autres passent en liste d'attente.` : `${n} équipes inscrites : pas assez pour un format.`;
+  }
+
+  protected selectLabel(t: TournamentRow): string {
+    const size = this.targetSize(t);
+    return this.regs(t.id).length === size ? `Valider les ${size} équipes` : `Sélectionner ${size} équipes (un club d'abord, puis ordre d'arrivée)`;
+  }
+
+  protected statusLabel(s: string): string {
+    return ({ registered: 'À traiter', accepted: 'Retenue', waiting: "Liste d'attente", declined: 'Refusée' } as Record<string, string>)[s] ?? s;
+  }
+
+  protected async select(t: TournamentRow): Promise<void> {
+    const size = this.targetSize(t);
+    if (!size) return;
+    const regs = this.regs(t.id).map((r) => ({ id: r.id, clubId: r.clubId, at: r.raw }));
+    const { accepted, waiting } = proposeSelection(regs, size);
+    const err = (await this.acc.setRegistrationStatus(accepted, 'accepted')) ?? (await this.acc.setRegistrationStatus(waiting, 'waiting'));
+    this.message.set(err ?? `${accepted.length} équipe(s) retenue(s)${waiting.length ? `, ${waiting.length} en liste d'attente` : ''}.`);
+  }
+
+  protected async setStatus(id: string, status: 'accepted' | 'waiting' | 'declined'): Promise<void> {
+    this.message.set((await this.acc.setRegistrationStatus([id], status)) ?? '');
   }
 
   protected edit(t: TournamentRow): void {
