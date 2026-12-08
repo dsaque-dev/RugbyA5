@@ -33,8 +33,8 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account';
             <img src="logo-5.png" alt="Rugby à 5" class="banner" />
             <h2>Rugby A 5 - LIFR</h2>
             <div class="tiles">
-              <button type="button" class="primary" (click)="go('create')">Nouveau tournoi</button>
-              <button type="button" (click)="go('tournaments')">Mes tournois</button>
+              @if (acc.canRunTournaments()) { <button type="button" class="primary" (click)="go('create')">Nouveau tournoi</button> }
+              <button type="button" (click)="go('tournaments')">Tournois</button>
               <button type="button" (click)="go('ranking')">Classement du championnat</button>
               <button type="button" (click)="go('account')">{{ acc.signedIn() ? 'Mon compte' : 'Connexion' }}</button>
             </div>
@@ -43,11 +43,11 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account';
           </section>
         }
         @case ('tournaments') {
-          @if (svc.current()) {
+          @if (svc.current() && (svc.readOnly() || acc.canRunTournaments())) {
             <app-tournament-view />
           } @else {
             <section>
-              <button type="button" class="primary" (click)="go('create')">Nouveau tournoi</button>
+              @if (acc.canRunTournaments()) { <button type="button" class="primary" (click)="go('create')">Nouveau tournoi</button> }
               <h2>Tournois de la ligue</h2>
               @for (t of acc.publicTournaments(); track t.id) {
                 <div class="row">
@@ -59,23 +59,33 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account';
               } @empty {
                 <p class="muted">Aucun tournoi publié pour l'instant.</p>
               }
-              <h2>Tournois sur cet appareil</h2>
-              @for (t of svc.list(); track t.id) {
-                <div class="row">
-                  <button type="button" class="card" (click)="svc.open(t.id)">
-                    <strong>{{ t.name }}</strong>
-                    <span>{{ t.category ? categoryLabel(t.category) + ' · ' : '' }}{{ t.date }}</span>
-                  </button>
-                  <button type="button" class="link danger" (click)="remove(t.id, t.name)">Supprimer</button>
-                </div>
-              } @empty {
-                <p class="muted">Aucun tournoi pour l'instant.</p>
+              @if (acc.canRunTournaments()) {
+                <h2>Tournois sur cet appareil</h2>
+                @for (t of svc.list(); track t.id) {
+                  <div class="row">
+                    <button type="button" class="card" (click)="svc.open(t.id)">
+                      <strong>{{ t.name }}</strong>
+                      <span>{{ t.category ? categoryLabel(t.category) + ' · ' : '' }}{{ t.date }}</span>
+                    </button>
+                    <button type="button" class="link danger" (click)="remove(t.id, t.name)">Supprimer</button>
+                  </div>
+                } @empty {
+                  <p class="muted">Aucun tournoi pour l'instant.</p>
+                }
+              } @else {
+                <p class="muted">{{ acc.signedIn() ? "Ton compte n'a pas de rôle de gestion de tournoi (administrateur, club organisateur ou table de marque)." : 'Connecte-toi pour créer ou saisir un tournoi.' }}
+                  @if (!acc.signedIn()) { <button type="button" class="link" (click)="go('account')">Connexion</button> }</p>
               }
             </section>
           }
         }
         @case ('create') {
-          <app-create-tournament (created)="section.set('tournaments')" />
+          @if (acc.canRunTournaments()) {
+            <app-create-tournament (created)="section.set('tournaments')" />
+          } @else {
+            <p class="muted">Réservé aux administrateurs, clubs organisateurs et tables de marque connectés.
+              <button type="button" class="link" (click)="go('account')">Connexion</button></p>
+          }
         }
         @case ('ranking') {
           <app-ranking-page />

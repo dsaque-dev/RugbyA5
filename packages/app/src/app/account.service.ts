@@ -1,5 +1,5 @@
 import { defaultFormat, existingTournament, hostedTournamentName, weekendDay } from './hosting';
-import { roleLabels, type RoleRow } from './roles';
+import { cacheRoles, cachedRoles, canRunTournaments, clearCachedRoles, roleLabels, type RoleRow } from './roles';
 import { computed, inject, Injectable, InjectionToken, signal } from '@angular/core';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { SeasonDateRow } from './season-calendar';
@@ -159,16 +159,26 @@ export class AccountService {
     return this.clubs().filter((c) => ids.has(c.id));
   });
   readonly signedIn = computed(() => this.email() !== null);
+  /** Peut créer et saisir des tournois : connecté, administrateur, organisateur ou table de marque. */
+  readonly canRunTournaments = computed(() => canRunTournaments(this.signedIn(), this.roles()));
+  private readonly storage = typeof localStorage === 'undefined' ? null : localStorage;
 
   constructor() {
     this.client.auth.onAuthStateChange((_event, session) => {
       this.email.set(session?.user.email ?? null);
       this.userId.set(session?.user.id ?? null);
-      if (session) void this.refresh();
-      else {
+      if (session) {
+        // Sans réseau (le jour du tournoi, dans un gymnase), on garde les droits du dernier chargement.
+        if (this.storage && this.roles().length === 0) {
+          this.roles.set(cachedRoles(this.storage, session.user.id));
+          this.isAdmin.set(this.roles().some((r) => r.role === 'admin'));
+        }
+        void this.refresh();
+      } else {
         this.isAdmin.set(false);
         this.roles.set([]);
         this.teams.set([]);
+        if (this.storage) clearCachedRoles(this.storage);
       }
     });
   }
@@ -221,9 +231,12 @@ export class AccountService {
     this.offers.set((offers.data ?? []) as unknown as HostingOffer[]);
     const members = await this.client.from('club_members').select('user_id, club_id, profiles(email, display_name)');
     this.members.set((members.data ?? []) as unknown as ClubMember[]);
-    const { data } = await this.client.from('user_roles').select('role, tournament_id').eq('user_id', this.userId() ?? '');
-    this.roles.set((data ?? []) as RoleRow[]);
-    this.isAdmin.set(this.roles().some((r) => r.role === 'admin'));
+    const { data, error } = await this.client.from('user_roles').select('role, tournament_id').eq('user_id', this.userId() ?? '');
+    if (!error) {
+      this.roles.set((data ?? []) as RoleRow[]);
+      this.isAdmin.set(this.roles().some((r) => r.role === 'admin'));
+      if (this.storage && this.userId()) cacheRoles(this.storage, this.userId()!, this.roles());
+    }
   }
 
   /** Crée une équipe pour le club dont on donne le code. Renvoie un message d'erreur, ou null. */
