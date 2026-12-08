@@ -3,6 +3,7 @@ import { placementPlaces, type Side } from '@rugby-a5/rules';
 import { finalRanking, type MatchState } from '@rugby-a5/tournament';
 import { TEAM_CATEGORIES } from './account.service';
 import { formatTime } from './formats';
+import { ProgrammeSheet } from './programme-sheet';
 import { TournamentService } from './tournament.service';
 
 const STATUS_LABEL: Record<MatchState['status'], string> = {
@@ -14,6 +15,7 @@ const STATUS_LABEL: Record<MatchState['status'], string> = {
 
 @Component({
   selector: 'app-tournament-view',
+  imports: [ProgrammeSheet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (svc.current(); as t) {
@@ -23,11 +25,14 @@ const STATUS_LABEL: Record<MatchState['status'], string> = {
         <nav class="tabs">
           <button type="button" [class.active]="tab() === 'matchs'" (click)="tab.set('matchs')">Matchs</button>
           <button type="button" [class.active]="tab() === 'classements'" (click)="tab.set('classements')">Classements</button>
+          <button type="button" [class.active]="tab() === 'programme'" (click)="tab.set('programme')">Programme</button>
         </nav>
 
         @for (w of svc.state()?.warnings ?? []; track w) { <p class="warn">{{ w }}</p> }
 
-        @if (tab() === 'matchs') {
+        @if (tab() === 'programme') {
+          <app-programme-sheet />
+        } @else if (tab() === 'matchs') {
           @for (slot of slots(); track slot.slot) {
             <h3>{{ time(slot.matches[0]!) }} · créneau {{ slot.slot + 1 }}</h3>
             @for (m of slot.matches; track m.id) {
@@ -121,7 +126,7 @@ export class TournamentView {
   }
 
   protected readonly svc = inject(TournamentService);
-  protected readonly tab = signal<'matchs' | 'classements'>('matchs');
+  protected readonly tab = signal<'matchs' | 'classements' | 'programme'>('matchs');
 
   protected readonly slots = computed(() => {
     const by = new Map<number, MatchState[]>();

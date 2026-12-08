@@ -146,7 +146,7 @@ export class CreateTournament {
       .flatMap((s) => s.season_dates.map((d) => ({ ...d, id: `${s.id}|${d.kind}|${d.round_number}`, season: s.label })))
       .filter((d) => d.kind !== 'final' && (!this.kind() || d.kind === this.kind()))
       .sort((a, b) => a.weekend_start.localeCompare(b.weekend_start))
-      .map((d) => ({ id: d.id, kind: d.kind, round: d.round_number, saturday: d.weekend_start, label: dateLabel(d.kind, d.round_number), weekend: frWeekend(d.weekend_start) })),
+      .map((d) => ({ id: d.id, kind: d.kind, round: d.round_number, season: d.season, saturday: d.weekend_start, label: dateLabel(d.kind, d.round_number), weekend: frWeekend(d.weekend_start) })),
   );
   /** Tournoi du calendrier déjà attribué en base (même date et même catégorie), s'il existe. */
   private readonly linked = computed(() => {
@@ -291,6 +291,14 @@ export class CreateTournament {
     this.teams.update((ts) => ts.map((t, k) => (k === i ? { ...t, [field]: value } : t)));
   }
 
+  /** Informations du calendrier retenues pour l'en-tête de la feuille de programme. */
+  private calendarInfo(): { dateLabel?: string; season?: string; host?: string } {
+    const d = this.picked();
+    if (!d) return {};
+    const host = this.linked()?.clubs?.name;
+    return { dateLabel: d.label, season: d.season, ...(host ? { host } : {}) };
+  }
+
   protected async create(): Promise<void> {
     const f = this.format();
     const program = programFor(f.key);
@@ -313,6 +321,7 @@ export class CreateTournament {
         name: this.name().trim(),
         date: this.date(),
         ...(!f.feria && this.category() ? { category: this.category() } : {}),
+        ...this.calendarInfo(),
         formatKey: f.key,
         assignment: { ...assignment },
         teams: rows.map((r, i) => ({

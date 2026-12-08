@@ -170,6 +170,46 @@ const open8: FormatTemplate = {
   }),
 };
 
+/**
+ * 8 équipes sur 2 terrains (programme de la ligue, date D3) : poule A sur T1, poule B sur T2, l'arbitre vient de l'autre poule ;
+ * puis demi-finales basse et haute sur chaque terrain, places 5-6 / 7-8 et finale / petite finale.
+ */
+const open8two: FormatTemplate = {
+  key: 'open-8-2t',
+  label: '8 équipes sur 2 terrains : 2 poules de 4 (une par terrain), demi-finales haute et basse, puis finales',
+  teams: 8,
+  fields: 2,
+  confirmed: true,
+  program: buildProgram({
+    pools: [{ id: 'A', size: 4 }, { id: 'B', size: 4 }],
+    fields: 2,
+    pool: [
+      [0, 1, 'A.1', 'A.4', 'B.2'],
+      [1, 1, 'A.2', 'A.3', 'B.4'],
+      [2, 1, 'A.1', 'A.3', 'B.2'],
+      [3, 1, 'A.2', 'A.4', 'B.3'],
+      [4, 1, 'A.3', 'A.4', 'B.1'],
+      [5, 1, 'A.1', 'A.2', 'B.3'],
+      [0, 2, 'B.1', 'B.4', 'A.2'],
+      [1, 2, 'B.2', 'B.3', 'A.4'],
+      [2, 2, 'B.1', 'B.3', 'A.2'],
+      [3, 2, 'B.2', 'B.4', 'A.3'],
+      [4, 2, 'B.3', 'B.4', 'A.1'],
+      [5, 2, 'B.1', 'B.2', 'A.3'],
+    ],
+    placement: [
+      [6, 1, '#3:A', '#4:B', '#1:A'],
+      [6, 2, '#3:B', '#4:A', '#1:B'],
+      [7, 1, '#1:A', '#2:B', '#3:A'],
+      [7, 2, '#1:B', '#2:A', '#3:B'],
+      [8, 1, 'W:M7T1', 'W:M7T2', 'any(W:M8T1|W:M8T2)'],
+      [8, 2, 'L:M7T1', 'L:M7T2', 'any(L:M8T1|L:M8T2)'],
+      [9, 1, 'W:M8T1', 'W:M8T2', 'any(W:M7T1|W:M7T2)'],
+      [9, 2, 'L:M8T1', 'L:M8T2', 'any(L:M7T1|L:M7T2)'],
+    ],
+  }),
+};
+
 // Poule A (5 équipes) sur T1, poule B (4 équipes) sur T2.
 const open9: FormatTemplate = {
   key: 'open-9',
@@ -265,7 +305,7 @@ const feria12: FormatTemplate = {
 };
 
 export const FORMAT_TEMPLATES: readonly FormatTemplate[] = [
-  open3, open4, open5, open6, open7one, open7two, open8, open9, open10, feria12,
+  open3, open4, open5, open6, open7one, open7two, open8, open8two, open9, open10, feria12,
 ];
 
 export function findTemplate(key: string): FormatTemplate | undefined {
