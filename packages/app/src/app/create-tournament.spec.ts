@@ -103,6 +103,12 @@ describe('Nouveau tournoi : calendrier', () => {
     expect(c['window']()).toBe(Math.ceil((slots * (2 * half + 2) - 2) / 15) * 15);
   });
 
+  it('le libellé de la durée ne laisse pas de code visible', () => {
+    setup();
+    const text = document.body.textContent ?? '';
+    expect(text).not.toContain('windowTouched');
+  });
+
   it("un petit format n'annonce plus 3 h 30 : durée proposée = durée du programme", () => {
     const c = setup();
     c['setFormat']('open-4');
