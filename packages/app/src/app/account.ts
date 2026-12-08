@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { SheetsOrganizer } from './sheets-organizer';
 import { HostingAdmin } from './hosting-admin';
 import { HostingOffers } from './hosting-offers';
 import { RegistrationsTab } from './registrations-tab';
@@ -7,11 +8,11 @@ import { TeamsList } from './teams-list';
 import { SeasonForm } from './season-form';
 import { AccountService, TEAM_CATEGORIES, type Club } from './account.service';
 
-type Tab = 'equipes' | 'inscriptions' | 'candidatures' | 'attribution' | 'tournois' | 'toutes' | 'clubs' | 'saisons';
+type Tab = 'equipes' | 'inscriptions' | 'feuilles' | 'candidatures' | 'attribution' | 'tournois' | 'toutes' | 'clubs' | 'saisons';
 
 @Component({
   selector: 'app-account',
-  imports: [HostingAdmin, HostingOffers, RegistrationsTab, SeasonForm, TeamsList, TournamentsAdmin],
+  imports: [SheetsOrganizer, HostingAdmin, HostingOffers, RegistrationsTab, SeasonForm, TeamsList, TournamentsAdmin],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section>
@@ -29,6 +30,9 @@ type Tab = 'equipes' | 'inscriptions' | 'candidatures' | 'attribution' | 'tourno
         <nav class="tabs">
           <button type="button" [class.active]="tab() === 'equipes'" (click)="go('equipes')">Mes équipes</button>
           <button type="button" [class.active]="tab() === 'inscriptions'" (click)="go('inscriptions')">Inscriptions</button>
+          @if (acc.organizes()) {
+            <button type="button" [class.active]="tab() === 'feuilles'" (click)="go('feuilles')">Feuilles de match</button>
+          }
           @if (acc.myClubs().length > 0) {
             <button type="button" [class.active]="tab() === 'candidatures'" (click)="go('candidatures')">Candidatures</button>
           }
@@ -75,6 +79,8 @@ type Tab = 'equipes' | 'inscriptions' | 'candidatures' | 'attribution' | 'tourno
           <app-teams-list [teams]="mineShown()" />
         } @else if (tab() === 'inscriptions') {
           <app-registrations-tab />
+        } @else if (tab() === 'feuilles' && acc.organizes()) {
+          <app-sheets-organizer />
         } @else if (tab() === 'candidatures') {
           <app-hosting-offers />
         } @else if (tab() === 'attribution' && acc.isAdmin()) {
