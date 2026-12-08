@@ -1,0 +1,119 @@
+# Tester l'interface : guide pour l'agent de test
+
+Application : **Rugby à 5 - LIFR**, organisation des tournois (opens et férias) de la ligue Île-de-France.
+Interface en français. Ce guide dit où tester, avec quels comptes, quels parcours, ce qu'on attend, et comment rendre compte.
+
+## 1. Lancer l'application
+
+- Depuis la racine du dépôt : `npm run dev` (installe, compile les paquets, lance l'appli). Adresse : **http://localhost:4200**.
+- L'appli parle à un projet Supabase dont l'adresse et la clé publique sont dans `packages/app/src/app/supabase.config.ts`. Aucun secret n'est nécessaire pour tester.
+- Les migrations de `supabase/migrations/` (dans l'ordre des dates) et les deux scripts de `supabase/seed/` doivent être passés. Sans la vue `regional_standings`, la page Classement est vide ; sans `match_sheets` (avec `referees` et `coach`), les feuilles de match échouent.
+
+## 2. Se connecter (point délicat pour un agent)
+
+La connexion se fait **par lien magique envoyé par e-mail** : Connexion › saisir l'e-mail › « Recevoir le lien » › ouvrir le lien reçu **dans le même navigateur**. L'adresse de retour autorisée est `http://localhost:4200/**`.
+
+Pour un agent, il faut une boîte aux lettres qu'il sait lire (adresse dédiée ou alias), ou que l'humain lui fournisse le lien. Il n'existe pas de connexion par mot de passe. Si c'est bloquant, on peut en ajouter une réservée aux essais : le demander.
+
+## 3. Comptes de test et rôles
+
+Un compte se crée à la première connexion (il faut s'être connecté une fois avant d'avoir un rôle). Les rôles :
+
+| Rôle | Ce qu'il fait dans l'interface | Comment l'obtenir |
+|---|---|---|
+| Visiteur | Accueil, Classement, tournois publiés en lecture seule | aucune connexion |
+| Responsable d'équipe | Mes équipes, Inscriptions, feuille de match de ses équipes | créer une équipe (il en est le responsable) |
+| Représentant de club | Candidatures pour accueillir un tournoi | l'administrateur l'ajoute par e-mail (Mon compte › Attribution › Représentants des clubs) |
+| Club organisateur | Feuilles de match de ses tournois, gestion de son tournoi | devient organisateur quand l'administrateur lui attribue un tournoi |
+| Table de marque | Saisie des scores d'un tournoi | **aucun écran** : se donne en SQL (voir ci-dessous) |
+| Administrateur | Tout : tournois, clubs, saisons, attribution, classement régional | SQL (voir ci-dessous) |
+
+À coller dans le SQL Editor de Supabase (remplacer l'e-mail) :
+
+```sql
+-- administrateur
+insert into public.user_roles (user_id, role)
+select id, 'admin' from public.profiles where email = 'admin-test@exemple.fr'
+on conflict do nothing;
+
+-- table de marque d'un tournoi (remplacer l'identifiant du tournoi)
+insert into public.user_roles (user_id, role, tournament_id)
+select id, 'scorer', '<id du tournoi>' from public.profiles where email = 'scorer-test@exemple.fr'
+on conflict do nothing;
+```
+
+Il faut au minimum : un administrateur, un responsable d'équipe, un représentant de club, et un visiteur (sans compte). Un seul compte peut cumuler plusieurs rôles ; mieux vaut plusieurs comptes pour tester les droits.
+
+## 4. Plan de l'application
+
+Barre du haut, toujours visible : **Accueil · Tournois · Classement · Connexion** (devient **Mon compte** une fois connecté). Le logo ramène à l'accueil.
+
+- **Accueil** : bannière, titre « Rugby A 5 - LIFR », raccourcis, zone « News » (vide).
+- **Tournois** : « Tournois de la ligue » (publiés, tout le monde), puis, **pour les comptes avec un rôle de gestion** (administrateur, organisateur, table de marque) : bouton « Nouveau tournoi » et « Tournois sur cet appareil ».
+- **Classement** : classement du championnat, un onglet par catégorie.
+- **Mon compte**, onglets selon le rôle : Mes équipes · Inscriptions · Feuilles de match (organisateur, administrateur) · Candidatures (représentant de club) · Attribution, Toutes les équipes, Tournois, Clubs, Saisons (administrateur).
+- **Un tournoi ouvert** : onglets Programme · Matchs · Classements.
+
+Catégories : Open masculin, Open féminin, Masculin +35, Mixte, Mixte +35, Mixte +50.
+
+## 5. Parcours à tester
+
+Pour chaque parcours : étapes, puis résultat attendu.
+
+**P1. Visiteur.** Ouvrir l'appli sans compte. *Attendu* : accueil avec bannière et news vides ; Classement lisible ; page Tournois sans bouton « Nouveau tournoi » ni liste d'appareil, avec « Connecte-toi pour créer ou saisir un tournoi » ; aucun accès aux feuilles de match.
+
+**P2. Connexion et déconnexion.** Connexion › e-mail › lien › retour dans l'appli. *Attendu* : « Connecté : … », ligne « Rôle : … » cohérente. « Se déconnecter » : retour au visiteur, rôles effacés.
+
+**P3. Équipes (responsable).** Mon compte › Mes équipes : « Nouvelle équipe » en haut, recherche du club par code ou nom, catégorie, nom ; la liste en dessous, avec filtre par catégorie. Modifier et supprimer une équipe (suppression avec confirmation). *Attendu* : nom d'équipe unique par club et catégorie (message sinon) ; une liste rafraîchie après chaque action.
+
+**P4. Clubs et saisons (administrateur).** Onglets Clubs (recherche, ajout, modification, suppression avec confirmation ; un club qui a des équipes ou des tournois ne se supprime pas, avec un message clair en haut de page) et Saisons (calendrier : dates de samedi, jamais deux fois le même week-end). La saison **2026/2027** existe déjà (10 dates d'open, 6 de féria, la finale).
+
+**P5. Candidatures et attribution.** (a) Administrateur : Attribution › Représentants des clubs › e-mail + club › « Ajouter le représentant » (le compte doit s'être connecté une fois). (b) Repousser la date limite des candidatures (celle de 2026/2027 était le 30 septembre : **candidatures closes** tant qu'on ne la repousse pas). (c) Représentant : Candidatures › date, catégorie (open), jour et demi-journée souhaités, message › « Proposer mon club ». (d) Administrateur : Attribution › « Attribuer » ; le jour et la demi-journée **proposés par le club sont respectés** (l'administrateur ne choisit que ce que le club a laissé « indifférent »). *Attendu* : le tournoi existant de cette date et catégorie est mis à jour (pas de doublon), le proposant devient organisateur, les autres candidatures du même tournoi passent en « Non retenue ».
+
+**P6. Inscription d'une équipe.** (a) Administrateur : Tournois › « Modifier » : ouverture et **clôture obligatoire**, case « Publié : visible par tous ». (b) Responsable : Inscriptions › « Inscriptions ouvertes » › « Inscrire » une de ses équipes de la bonne catégorie ; « Annuler » tant que c'est ouvert. *Attendu* : l'équipe d'une autre catégorie n'est pas proposée ; l'heure d'inscription ne se modifie pas ; hors période, plus d'inscription.
+
+**P7. Feuille de match.** Responsable : Inscriptions › Mes inscriptions › « Feuille de match ». Remplir : joueurs (**11 maximum**, nom, prénom, licence ou `PASS RUGBY1`, mineur, un capitaine), **2 arbitres** (formé), **1 entraîneur** (diplômé D ou en cours ECF). « Enregistrer », puis « Envoyer au club organisateur ». Organisateur ou administrateur : onglet Feuilles de match › « Ouvrir » › corriger › « Marquer comme vérifiée » ; « Rouvrir la feuille ». « Imprimer » : la feuille seule s'imprime.
+La licence est `AAAAMMS` + 6 chiffres : année de naissance, mois de naissance, **sexe au 7e chiffre (1 homme, 2 femme)**. Exemples réels : `1998111771181` (homme, né en novembre 1998), `2001101692236` (homme, né en octobre 2001).
+*Alertes attendues* (jamais bloquantes) : plus de 11 joueurs ; plus de 2 mineurs ; pas de capitaine ou plusieurs ; licence manquante, invalide ou en double ; Pass Rugby1 (libre jusqu'au 30 octobre, ensuite un seul par feuille et réservé aux joueurs) ; moins de 2 arbitres ; pas d'entraîneur ; mixte, +35 ou +50 avec moins de deux joueuses ; open féminin avec une licence masculine ; mineur non coché, ou majeur coché mineur (aucune alerte le mois des 18 ans). Une feuille **vérifiée n'est plus modifiable** par le responsable.
+
+**P8. Créer un tournoi.** Compte avec rôle de gestion : Tournois › « Nouveau tournoi » : type (Open ou Féria) → date du calendrier (filtrée par le type) → catégorie → nom (prérempli, modifiable) → format → équipes (cases à cocher, ou choix par ligne) → horaires (premier match, durée disponible avec **heure de fin affichée**, transition, mi-temps) → « Créer et composer les poules ». *Attendu* : le tournoi s'ouvre sur l'onglet **Programme** ; poules tirées en serpentin selon le rang régional, équipes d'un même club séparées quand c'est possible.
+
+**P9. Saisir un tournoi.** Onglet Matchs : saisir des essais dans « Valider le score », « Modifier le score », « Effacer », forfait, mort subite en cas d'égalité. Onglet Classements : classement final ; l'administrateur voit « Envoyer au classement régional » quand tous les matchs sont joués. *Attendu* : les matchs de classement se remplissent à mesure ; les places en jeu sont indiquées.
+
+**P10. Synchronisation et page publique.** Tournoi créé depuis une date du calendrier déjà attribuée : bouton « Synchroniser » (message d'état). Tournoi **publié** : visiteur sans compte › Tournois › « Tournois de la ligue » › ouvrir : programme, matchs, classements en **lecture seule**, actualisés toutes les 30 secondes ; aucune saisie. *Attendu* : sans connexion, les scores restent sur l'appareil et partent au retour.
+
+**P11. Classement du championnat.** Page Classement : un onglet par catégorie, saison la plus récente, « après la date D3 » ; points 6-5-4-3-2 puis 1 par équipe ayant participé ; égalité départagée par la différence d'essais. Le **mixte +50 n'a pas de classement** (participation seulement).
+
+**P12. Hors ligne.** Couper le réseau après connexion : l'accueil, la saisie d'un tournoi local déjà ouvert et le Programme restent utilisables ; les rôles du dernier chargement sont gardés sur l'appareil.
+
+## 6. Données utiles
+
+- Saison 2026/2027 : 61 tournois (opens 8 équipes, férias 12 équipes), ~54 équipes classées, clubs avec codes provisoires `PROV-…`.
+- Équipes types : « Funky Five Bears », « Funky Five 2 », « Funky Five 3 » (club Antony Metro 92).
+- Formats : opens à 8 équipes sur un ou deux terrains, féria à 12 équipes.
+
+## 7. Pièges et comportements voulus
+
+- **Les droits réels sont dans la base**, pas dans l'interface : un bouton absent n'est pas une preuve, tenter l'action avec un mauvais compte doit échouer côté serveur.
+- La page Tournois publique ne montre que les tournois **publiés**. Un tournoi publié sans programme affiche « programme à venir ».
+- Le rôle « table de marque » n'a pas encore d'écran d'attribution (SQL uniquement).
+- Les licences, noms et feuilles de match sont des données personnelles : visibles seulement du responsable de l'équipe, de l'organisateur, de la table de marque et de l'administrateur, jamais du public.
+- Une erreur d'accès (ligne de sécurité) affichée à l'écran n'est un défaut que si le compte aurait dû y avoir droit.
+
+## 8. Comment rendre compte (format conseillé)
+
+Pour chaque anomalie, un bloc :
+
+```
+Parcours : P7 (feuille de match)
+Compte / rôle : responsable d'équipe (resp-test@exemple.fr)
+Étapes : 1) … 2) … 3) …
+Attendu : …
+Observé : …
+Où : écran / onglet / bouton (libellé exact)
+Capture : (jointe)
+Console / réseau : message d'erreur ou requête en échec (code, URL)
+Gravité : bloquant · gênant · détail
+```
+
+Un parcours réussi se résume en une ligne (« P3 OK »). Les captures du libellé exact des boutons aident à retrouver le composant.
