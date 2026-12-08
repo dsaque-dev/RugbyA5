@@ -7,8 +7,12 @@ create table public.match_sheets (
   id uuid primary key default gen_random_uuid(),
   tournament_id uuid not null references public.tournaments (id) on delete cascade,
   team_id uuid not null references public.teams (id) on delete cascade,
-  /** [{ "last_name": "", "first_name": "", "licence": "" }] */
+  /** Joueurs, 11 au maximum : [{ "last_name": "", "first_name": "", "licence": "", "minor": false, "captain": false }] */
   players jsonb not null default '[]' check (jsonb_typeof(players) = 'array'),
+  /** Les deux arbitres de l'équipe : [{ "last_name": "", "first_name": "", "licence": "", "trained": true }] */
+  referees jsonb not null default '[]' check (jsonb_typeof(referees) = 'array'),
+  /** L'entraîneur présent le jour du tournoi : { "last_name": "", "first_name": "", "licence": "", "qualification": "D" | "ECF" | "" } */
+  coach jsonb not null default '{}' check (jsonb_typeof(coach) = 'object'),
   status text not null default 'draft' check (status in ('draft', 'submitted', 'verified')),
   verified_by uuid references public.profiles (id),
   verified_at timestamptz,

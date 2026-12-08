@@ -95,3 +95,16 @@ header nav button.active { color: var(--navy); font-weight: 700; border-bottom-c
 .home .banner { max-width: 100%; height: auto; border-radius: 10px; }
 header .brand .logo { height: 40px; width: auto; border-radius: 6px; }
 .sheet-players input { margin: 0; }
+/* Feuille de match : modèle de la ligue, imprimable seule */
+.sheet-title { font-weight: 700; text-align: center; margin: .5rem 0; }
+.sheet-team th { width: 40%; text-align: left; }
+.sheet-players th { font-size: .8rem; }
+.sheet-players td { padding: .15rem; }
+.sheet-players input[type='checkbox'], .sheet-players input[type='radio'] { width: auto; display: inline-block; margin: 0; }
+.sheet-notes { font-size: .75rem; }
+@media print {
+  body * { visibility: hidden; }
+  .sheet-print, .sheet-print * { visibility: visible; }
+  .sheet-print { position: absolute; left: 0; top: 0; width: 100%; }
+  .sheet-print input, .sheet-print select { border: 0; padding: 0; background: none; }
+}

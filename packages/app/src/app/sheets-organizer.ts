@@ -53,7 +53,7 @@ export class SheetsOrganizer {
               categoryLabel: TEAM_CATEGORIES[r.category] ?? r.category,
               status: sheet ? SHEET_STATUS[sheet.status] : 'Non commencée',
               count: sheet ? sheet.players.length : 0,
-              warnings: sheet ? sheetWarnings(r.category, sheet.players).length : 0,
+              warnings: sheet ? sheetWarnings(r.category, sheet, t.date).length : 0,
             }];
           });
         return rows.length > 0 ? [{ id: t.id, title: tournamentTitle(t), when: tournamentWhen(t), rows }] : [];

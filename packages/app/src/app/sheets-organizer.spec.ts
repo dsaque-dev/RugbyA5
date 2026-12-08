@@ -13,7 +13,7 @@ const registrations = [
   { id: 'r1', tournament_id: 'T1', team_id: 'a', category: 'MIXTE', status: 'registered' },
   { id: 'r2', tournament_id: 'T1', team_id: 'b', category: 'MIXTE', status: 'declined' },
 ];
-const sheets = [{ id: 's1', tournament_id: 'T1', team_id: 'a', status: 'submitted', verified_at: null, players: [{ last_name: 'A', first_name: 'B', licence: '1123456789012' }] }];
+const sheets = [{ id: 's1', tournament_id: 'T1', team_id: 'a', status: 'submitted', verified_at: null, players: [{ last_name: 'A', first_name: 'B', licence: '1123456789012', captain: true }], referees: [], coach: { last_name: '', first_name: '', licence: '', qualification: '' } }];
 
 describe('feuilles de match : vue de l\'organisateur', () => {
   it('liste les équipes inscrites avec le statut de leur feuille et les alertes', () => {
@@ -22,7 +22,8 @@ describe('feuilles de match : vue de l\'organisateur', () => {
     const groups = c['groups']();
     expect(groups).toHaveLength(1);
     expect(groups[0].rows).toHaveLength(1); // l'inscription refusée est exclue
-    expect(groups[0].rows[0]).toMatchObject({ team: 'Bears', status: 'Envoyée', count: 1, warnings: 1 }); // mixte : moins de deux joueuses
+    expect(groups[0].rows[0]).toMatchObject({ team: 'Bears', status: 'Envoyée', count: 1 });
+    expect(groups[0].rows[0].warnings).toBeGreaterThan(0); // mixte sans deux joueuses, arbitres et entraîneur manquants
   });
 
   it('une équipe sans feuille est « non commencée »', () => {

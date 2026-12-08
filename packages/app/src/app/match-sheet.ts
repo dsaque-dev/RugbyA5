@@ -1,61 +1,145 @@
 export interface SheetPlayer {
   last_name: string;
   first_name: string;
-  /** Numéro de licence FFR : 13 chiffres, le premier donne le sexe (1 homme, 2 femme). */
+  /** Numéro de licence FFR (13 chiffres, le premier donne le sexe : 1 homme, 2 femme) ou « PASS RUGBY1 ». */
   licence: string;
+  /** Mineur(e) : 2 au maximum par feuille. */
+  minor?: boolean;
+  captain?: boolean;
+}
+
+export interface SheetReferee {
+  last_name: string;
+  first_name: string;
+  licence: string;
+  /** Arbitre formé(e). */
+  trained?: boolean;
+}
+
+export interface SheetCoach {
+  last_name: string;
+  first_name: string;
+  licence: string;
+  /** D : diplômé(e) ; ECF : en cours de formation. */
+  qualification: '' | 'D' | 'ECF';
+}
+
+export interface SheetData {
+  players: SheetPlayer[];
+  referees: SheetReferee[];
+  coach: SheetCoach;
 }
 
 export type Sex = 'M' | 'F';
 
+export const MAX_PLAYERS = 11;
+export const MAX_MINORS = 2;
+export const REFEREES = 2;
+
 export const emptyPlayer = (): SheetPlayer => ({ last_name: '', first_name: '', licence: '' });
+export const emptyReferee = (): SheetReferee => ({ last_name: '', first_name: '', licence: '' });
+export const emptyCoach = (): SheetCoach => ({ last_name: '', first_name: '', licence: '', qualification: '' });
+export const emptySheet = (): SheetData => ({ players: [emptyPlayer()], referees: [emptyReferee(), emptyReferee()], coach: emptyCoach() });
 
 /** Retire les espaces d'un numéro de licence. */
 export const normalizeLicence = (licence: string): string => licence.replace(/\s+/g, '');
 
-export const isLicence = (licence: string): boolean => /^\d{13}$/.test(normalizeLicence(licence));
+export const isPassRugby = (licence: string): boolean => /^pass\s*rugby\s*1$/i.test(licence.trim());
 
-/** Sexe déduit du numéro de licence : 1 pour un homme, 2 pour une femme ; inconnu si le numéro n'est pas valide. */
+/** 13 chiffres, ou un Pass Rugby1. */
+export const isLicence = (licence: string): boolean => /^\d{13}$/.test(normalizeLicence(licence)) || isPassRugby(licence);
+
+/** Sexe déduit du numéro de licence : 1 pour un homme, 2 pour une femme ; inconnu pour un Pass Rugby1 ou un numéro invalide. */
 export function sexFromLicence(licence: string): Sex | undefined {
   const n = normalizeLicence(licence);
-  if (!isLicence(n)) return undefined;
+  if (!/^\d{13}$/.test(n)) return undefined;
   return n[0] === '1' ? 'M' : n[0] === '2' ? 'F' : undefined;
 }
+
+const trim = (v: string): string => v.trim();
+const licenceOf = (v: string): string => (isPassRugby(v) ? 'PASS RUGBY1' : normalizeLicence(v));
+const filled = (p: { last_name: string; first_name: string; licence: string }): boolean => !!(p.last_name.trim() || p.first_name.trim() || p.licence.trim());
 
 /** Retire les lignes vides, enlève les espaces superflus. */
 export function cleanPlayers(players: readonly SheetPlayer[]): SheetPlayer[] {
   return players
-    .map((p) => ({ last_name: p.last_name.trim(), first_name: p.first_name.trim(), licence: normalizeLicence(p.licence) }))
-    .filter((p) => p.last_name || p.first_name || p.licence);
+    .map((p) => ({ last_name: trim(p.last_name), first_name: trim(p.first_name), licence: licenceOf(p.licence), ...(p.minor ? { minor: true } : {}), ...(p.captain ? { captain: true } : {}) }))
+    .filter(filled);
+}
+
+export function cleanReferees(referees: readonly SheetReferee[]): SheetReferee[] {
+  return referees.map((p) => ({ last_name: trim(p.last_name), first_name: trim(p.first_name), licence: licenceOf(p.licence), ...(p.trained ? { trained: true } : {}) })).filter(filled);
+}
+
+export function cleanCoach(c: SheetCoach): SheetCoach {
+  return { last_name: trim(c.last_name), first_name: trim(c.first_name), licence: licenceOf(c.licence), qualification: c.qualification };
+}
+
+export function cleanSheet(d: SheetData): SheetData {
+  return { players: cleanPlayers(d.players), referees: cleanReferees(d.referees), coach: cleanCoach(d.coach) };
 }
 
 const MIXED = new Set(['MIXTE', 'M35', 'M50']);
-const name = (p: SheetPlayer) => `${p.first_name} ${p.last_name}`.trim() || 'Joueur sans nom';
+const name = (p: { last_name: string; first_name: string }) => `${p.first_name} ${p.last_name}`.trim() || 'Sans nom';
+
+/** Date limite des Pass Rugby : 30 octobre de l'année où commence la saison (septembre à décembre : cette année, sinon la précédente). */
+export function passRugbyDeadline(tournamentDate: string): string {
+  const y = Number(tournamentDate.slice(0, 4));
+  const m = Number(tournamentDate.slice(5, 7));
+  return `${m >= 9 ? y : y - 1}-10-30`;
+}
+
+function personWarnings(role: string, p: { last_name: string; first_name: string; licence: string }): string[] {
+  const out: string[] = [];
+  if (!p.last_name || !p.first_name) out.push(`${role} : nom ou prénom manquant (${name(p)}).`);
+  if (!p.licence) out.push(`${role} : licence manquante (${name(p)}).`);
+  else if (!isLicence(p.licence)) out.push(`${role} : licence de ${name(p)} : 13 chiffres ou PASS RUGBY1 attendus.`);
+  return out;
+}
 
 /**
- * Alertes sur une feuille (jamais bloquantes) : licence invalide ou en double,
- * mixte sans deux joueuses, open féminin avec un licencié masculin.
+ * Alertes sur une feuille (jamais bloquantes) : 11 joueurs et 2 mineurs au maximum, licences, Pass Rugby1 (un seul après le 30 octobre, joueurs seulement),
+ * 2 arbitres et 1 entraîneur, mixte sans deux joueuses, open féminin avec une licence masculine.
  */
-export function sheetWarnings(category: string, players: readonly SheetPlayer[]): string[] {
-  const list = cleanPlayers(players);
+export function sheetWarnings(category: string, data: SheetData, tournamentDate?: string): string[] {
+  const players = cleanPlayers(data.players);
+  const referees = cleanReferees(data.referees);
+  const coach = cleanCoach(data.coach);
   const warnings: string[] = [];
-  for (const p of list) {
-    if (!p.last_name || !p.first_name) warnings.push(`Nom ou prénom manquant (${name(p)}).`);
-    if (!p.licence) warnings.push(`Licence manquante : ${name(p)}.`);
-    else if (!isLicence(p.licence)) warnings.push(`Licence de ${name(p)} : 13 chiffres attendus.`);
-  }
+
+  if (players.length > MAX_PLAYERS) warnings.push(`${MAX_PLAYERS} joueurs au maximum, capitaine compris (${players.length} saisis).`);
+  const minors = players.filter((p) => p.minor).length;
+  if (minors > MAX_MINORS) warnings.push(`${MAX_MINORS} mineurs au maximum (${minors} saisis).`);
+  const captains = players.filter((p) => p.captain).length;
+  if (players.length > 0 && captains === 0) warnings.push('Aucun capitaine désigné.');
+  if (captains > 1) warnings.push('Un seul capitaine par équipe.');
+
+  for (const p of players) warnings.push(...personWarnings('Joueur', p));
+  for (const p of referees) warnings.push(...personWarnings('Arbitre', p));
+  if (referees.length < REFEREES) warnings.push(`${REFEREES} arbitres doivent être mentionnés (${referees.length} saisi${referees.length > 1 ? 's' : ''}).`);
+  if (!filled(coach)) warnings.push('1 entraîneur doit être mentionné.');
+  else warnings.push(...personWarnings('Entraîneur', coach));
+
   const seen = new Set<string>();
-  for (const p of list) {
-    if (!isLicence(p.licence)) continue;
+  for (const p of players) {
+    if (!/^\d{13}$/.test(p.licence)) continue;
     if (seen.has(p.licence)) warnings.push(`Licence en double : ${p.licence} (${name(p)}).`);
     seen.add(p.licence);
   }
+
+  const passes = players.filter((p) => isPassRugby(p.licence)).length;
+  if (tournamentDate && tournamentDate > passRugbyDeadline(tournamentDate)) {
+    if (passes > 1) warnings.push(`Après le 30 octobre, un seul Pass Rugby1 par feuille (${passes} saisis).`);
+    if ([...referees, coach].some((p) => isPassRugby(p.licence))) warnings.push('Après le 30 octobre, le Pass Rugby1 est réservé aux joueurs et joueuses.');
+  }
+
   if (MIXED.has(category)) {
-    const women = list.filter((p) => sexFromLicence(p.licence) === 'F').length;
-    const unknown = list.filter((p) => sexFromLicence(p.licence) === undefined).length;
+    const women = players.filter((p) => sexFromLicence(p.licence) === 'F').length;
+    const unknown = players.filter((p) => sexFromLicence(p.licence) === undefined).length;
     if (women < 2) warnings.push(`Mixte : au moins deux joueuses attendues (${women} trouvée${women > 1 ? 's' : ''}${unknown ? `, ${unknown} licence${unknown > 1 ? 's' : ''} sans sexe connu` : ''}).`);
   }
   if (category === 'OPEN_F') {
-    for (const p of list) if (sexFromLicence(p.licence) === 'M') warnings.push(`Open féminin : ${name(p)} a une licence masculine.`);
+    for (const p of players) if (sexFromLicence(p.licence) === 'M') warnings.push(`Open féminin : ${name(p)} a une licence masculine.`);
   }
   return warnings;
 }

@@ -378,6 +378,7 @@ describe('page publique d\'un tournoi : configuration publiée', () => {
 });
 
 describe('feuilles de match', () => {
+  const full = `insert into public.match_sheets (tournament_id, team_id, players, referees, coach) values ($1, $2, '[{"last_name":"A","first_name":"B","licence":"PASS RUGBY1","captain":true}]', '[{"last_name":"R","first_name":"S","licence":"1123456789012","trained":true}]', '{"last_name":"C","first_name":"D","licence":"1123456789013","qualification":"D"}') returning referees, coach`;
   const players = '[{"last_name":"Dupont","first_name":"Léa","licence":"2123456789012"}]';
   const insert = (status = 'draft') => `insert into public.match_sheets (tournament_id, team_id, players, status) values ($1, $2, '${players}', '${status}') returning id`;
 
@@ -419,6 +420,12 @@ describe('feuilles de match', () => {
   it("la table de marque lit mais ne modifie pas la feuille", async () => {
     const id = (await as<{ id: string }>(MANAGER, insert('submitted'), [tournamentId, teamId]))[0]!.id;
     expect(await as(SCORER, "update public.match_sheets set status = 'verified' where id = $1 returning id", [id])).toHaveLength(0);
+  });
+
+  it("enregistre les arbitres et l'entraîneur avec les joueurs", async () => {
+    const [row] = await as<{ referees: { trained: boolean }[]; coach: { qualification: string } }>(MANAGER, full, [tournamentId, teamId]);
+    expect(row!.referees[0]!.trained).toBe(true);
+    expect(row!.coach.qualification).toBe('D');
   });
 
   it("une seule feuille par équipe et par tournoi", async () => {
