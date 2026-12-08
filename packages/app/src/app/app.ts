@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { Account } from './account';
-import { AccountService } from './account.service';
+import { AccountService, TEAM_CATEGORIES } from './account.service';
 import { CreateTournament } from './create-tournament';
 import { TournamentService } from './tournament.service';
 import { TournamentView } from './tournament-view';
@@ -33,7 +33,7 @@ import { TournamentView } from './tournament-view';
             <div class="row">
               <button type="button" class="card" (click)="svc.open(t.id)">
                 <strong>{{ t.name }}</strong>
-                <span>{{ t.date }}</span>
+                <span>{{ t.category ? categoryLabel(t.category) + ' · ' : '' }}{{ t.date }}</span>
               </button>
               <button type="button" class="link danger" (click)="remove(t.id, t.name)">Supprimer</button>
             </div>
@@ -53,6 +53,10 @@ export class App implements OnInit {
 
   ngOnInit(): void {
     void this.svc.refresh();
+  }
+
+  protected categoryLabel(code: string): string {
+    return TEAM_CATEGORIES[code] ?? code;
   }
 
   protected home(): void {

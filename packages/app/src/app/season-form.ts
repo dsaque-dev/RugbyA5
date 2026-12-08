@@ -6,7 +6,6 @@ import { buildSeasonDates, dateLabel } from './season-calendar';
   selector: 'app-season-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h3>Saisons (administrateur)</h3>
     @for (s of acc.seasons(); track s.id) {
       <div class="card static">
         <strong>{{ s.label }}</strong>
@@ -19,30 +18,39 @@ import { buildSeasonDates, dateLabel } from './season-calendar';
       <p class="muted">Aucune saison.</p>
     }
 
+    <button type="button" [class.primary]="!adding()" (click)="adding.set(!adding())">{{ adding() ? 'Annuler' : 'Nouvelle saison' }}</button>
+    @if (adding()) {
     <h4>Nouvelle saison</h4>
     <label>Intitulé <input [value]="name()" (input)="name.set(val($event))" placeholder="2027/2028" /></label>
-    <label>Début <input type="date" [value]="starts()" (input)="starts.set(val($event))" /></label>
-    <label>Fin <input type="date" [value]="ends()" (input)="ends.set(val($event))" /></label>
-    <label>Candidatures des clubs jusqu'au <input type="date" [value]="closes()" (input)="closes.set(val($event))" /></label>
-    <label>Nombre de dates d'open <input type="number" min="0" [value]="openCount()" (input)="openCount.set(count($event))" /></label>
-    <label>Nombre de dates de féria <input type="number" min="0" [value]="feriaCount()" (input)="feriaCount.set(count($event))" /></label>
+    <div class="grid2">
+      <label>Début <input type="date" [value]="starts()" (input)="starts.set(val($event))" /></label>
+      <label>Fin <input type="date" [value]="ends()" (input)="ends.set(val($event))" /></label>
+      <label>Candidatures jusqu'au <input type="date" [value]="closes()" (input)="closes.set(val($event))" /></label>
+      <span></span>
+      <label>Dates d'open <input type="number" min="0" [value]="openCount()" (input)="openCount.set(count($event))" /></label>
+      <label>Dates de féria <input type="number" min="0" [value]="feriaCount()" (input)="feriaCount.set(count($event))" /></label>
+    </div>
 
     <p class="muted">Un samedi par date : le week-end réservé. La demi-journée est choisie plus tard, à l'attribution au club.</p>
-    @for (i of openIndexes(); track i) {
-      <label>D{{ i + 1 }} (open) <input type="date" [value]="opens()[i] ?? ''" (input)="setDate('open', i, val($event))" /></label>
-    }
-    @for (i of feriaIndexes(); track i) {
-      <label>F{{ i + 1 }} (féria) <input type="date" [value]="ferias()[i] ?? ''" (input)="setDate('feria', i, val($event))" /></label>
-    }
-    <label>Finale régionale <input type="date" [value]="final()" (input)="final.set(val($event))" /></label>
+    <div class="grid2">
+      @for (i of openIndexes(); track i) {
+        <label>D{{ i + 1 }} (open) <input type="date" [value]="opens()[i] ?? ''" (input)="setDate('open', i, val($event))" /></label>
+      }
+      @for (i of feriaIndexes(); track i) {
+        <label>F{{ i + 1 }} (féria) <input type="date" [value]="ferias()[i] ?? ''" (input)="setDate('feria', i, val($event))" /></label>
+      }
+      <label>Finale régionale <input type="date" [value]="final()" (input)="final.set(val($event))" /></label>
+    </div>
 
     @for (e of check().errors; track e) { <p class="danger">{{ e }}</p> }
     @if (message()) { <p class="danger">{{ message() }}</p> }
     <button type="button" class="primary" [disabled]="!name() || !starts() || !ends() || check().errors.length > 0" (click)="create()">Créer la saison</button>
+    }
   `,
 })
 export class SeasonForm {
   protected readonly acc = inject(AccountService);
+  protected readonly adding = signal(false);
   protected readonly name = signal('');
   protected readonly starts = signal('');
   protected readonly ends = signal('');
@@ -97,6 +105,7 @@ export class SeasonForm {
       this.opens.set([]);
       this.ferias.set([]);
       this.final.set('');
+      this.adding.set(false);
     }
   }
 }

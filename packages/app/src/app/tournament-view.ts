@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { placementPlaces, type Side } from '@rugby-a5/rules';
 import { finalRanking, type MatchState } from '@rugby-a5/tournament';
+import { TEAM_CATEGORIES } from './account.service';
 import { formatTime } from './formats';
 import { TournamentService } from './tournament.service';
 
@@ -18,6 +19,7 @@ const STATUS_LABEL: Record<MatchState['status'], string> = {
     @if (svc.current(); as t) {
       <section>
         <h2>{{ t.name }} <small>{{ t.date }}</small></h2>
+        @if (t.category) { <p class="muted">{{ categoryLabel(t.category) }}</p> }
         <nav class="tabs">
           <button type="button" [class.active]="tab() === 'matchs'" (click)="tab.set('matchs')">Matchs</button>
           <button type="button" [class.active]="tab() === 'classements'" (click)="tab.set('classements')">Classements</button>
@@ -114,6 +116,10 @@ const STATUS_LABEL: Record<MatchState['status'], string> = {
   `,
 })
 export class TournamentView {
+  protected categoryLabel(code: string): string {
+    return TEAM_CATEGORIES[code] ?? code;
+  }
+
   protected readonly svc = inject(TournamentService);
   protected readonly tab = signal<'matchs' | 'classements'>('matchs');
 
