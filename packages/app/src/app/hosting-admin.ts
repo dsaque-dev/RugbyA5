@@ -31,8 +31,12 @@ import { dateLabel, frWeekend } from './season-calendar';
                 <td>{{ wish(o) }}<br /><span class="muted">{{ statusLabel(o.status) }}</span></td>
                 <td class="actions">
                   @if (o.status === 'proposed') {
-                    <select (change)="day.set(dayOf($event))"><option value="">{{ o.preferred_day ? 'Souhait' : 'Dimanche' }}</option><option value="sunday">Dimanche</option><option value="saturday">Samedi</option></select>
-                    <select (change)="half.set(val($event))"><option value="">{{ o.preferred_half_day ? 'Souhait' : 'Matin' }}</option><option value="morning">Matin</option><option value="afternoon">Après-midi</option></select>
+                    @if (!o.preferred_day) {
+                      <select (change)="day.set(dayOf($event))"><option value="">Dimanche</option><option value="sunday">Dimanche</option><option value="saturday">Samedi</option></select>
+                    }
+                    @if (!o.preferred_half_day) {
+                      <select (change)="half.set(val($event))"><option value="">Matin</option><option value="morning">Matin</option><option value="afternoon">Après-midi</option></select>
+                    }
                     <button type="button" class="primary" (click)="accept(o)">Attribuer</button>
                     <button type="button" class="link" (click)="decline(o.id)">Refuser</button>
                   } @else {
@@ -136,8 +140,9 @@ export class HostingAdmin {
   }
 
   protected async accept(o: HostingOffer): Promise<void> {
-    const half = (this.half() || o.preferred_half_day || 'morning') as 'morning' | 'afternoon';
-    this.message.set((await this.acc.acceptOffer(o, this.day() || o.preferred_day || 'sunday', half)) ?? `Tournoi attribué à ${o.clubs?.name ?? 'ce club'}.`);
+    // La proposition du club est respectée : l'administrateur ne choisit que ce que le club a laissé libre.
+    const half = (o.preferred_half_day || this.half() || 'morning') as 'morning' | 'afternoon';
+    this.message.set((await this.acc.acceptOffer(o, o.preferred_day || this.day() || 'sunday', half)) ?? `Tournoi attribué à ${o.clubs?.name ?? 'ce club'}.`);
   }
 
   protected async decline(id: string): Promise<void> {

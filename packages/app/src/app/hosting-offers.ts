@@ -14,7 +14,7 @@ import { dateLabel, frWeekend } from './season-calendar';
     } @else {
       @if (season(); as s) {
         @if (open()) {
-          <p class="muted">Saison {{ s.label }} : candidatures ouvertes jusqu'au {{ s.hosting_offers_close_on }}. Le jour et la demi-journée sont des souhaits : l'administrateur les fixe à l'attribution.</p>
+          <p class="muted">Saison {{ s.label }} : candidatures ouvertes jusqu'au {{ s.hosting_offers_close_on }}. L'administrateur respecte le jour et la demi-journée proposés ; il ne choisit que ce que tu laisses indifférent.</p>
           <div class="two fields">
             @if (acc.myClubs().length > 1) {
               <label>Club
