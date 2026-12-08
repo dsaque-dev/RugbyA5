@@ -76,7 +76,7 @@ type Tab = 'equipes' | 'inscriptions' | 'feuilles' | 'candidatures' | 'attributi
             </select>
           </label>
           <p class="muted">{{ mineShown().length }} équipe(s)</p>
-          <app-teams-list [teams]="mineShown()" />
+          <app-teams-list [teams]="mineShown()" (changed)="message.set('')" />
         } @else if (tab() === 'inscriptions') {
           <app-registrations-tab />
         } @else if (tab() === 'feuilles' && acc.organizes()) {
@@ -95,7 +95,7 @@ type Tab = 'equipes' | 'inscriptions' | 'feuilles' | 'candidatures' | 'attributi
             </select>
           </label>
           <p class="muted">{{ shown().length }} équipe(s)</p>
-          <app-teams-list [teams]="shown()" />
+          <app-teams-list [teams]="shown()" (changed)="message.set('')" />
         } @else if (tab() === 'clubs' && acc.isAdmin()) {
           <label>Rechercher <input [value]="clubSearch()" (input)="clubSearch.set(val($event))" placeholder="Nom ou code" /></label>
           <p class="muted">{{ shownClubs().length }} club(s)</p>

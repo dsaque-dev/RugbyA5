@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import type { TournamentEvent } from '@rugby-a5/tournament';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SUPABASE_CLIENT } from './account.service';
 import type { StoredTournament } from './storage';
 import { mergeEvents, TournamentSync } from './tournament-sync';
@@ -65,6 +65,7 @@ describe('synchronisation avec la base', () => {
     expect(res.error).toBeNull();
     expect((sent as { id: string }[]).map((r) => r.id)).toEqual(['b']);
     expect(updates).toHaveLength(1);
+    expect((updates[0] as { v: Record<string, unknown> }).v).toMatchObject({ format_key: 'open-8-1t', start_minutes: 585 });
     expect(res.received.map((e) => e.id)).toEqual(['r']);
     expect(res.events?.map((e) => e.id)).toEqual(['a', 'b', 'r']);
     expect(sync.status()).toBe('ok');
@@ -76,7 +77,21 @@ describe('synchronisation avec la base', () => {
     expect(res.events).toBeNull();
     expect(res.error).toContain('Connecte-toi');
     expect(sent).toHaveLength(0);
+    expect(sync.status()).toBe('signedout');
+  });
+
+  it("sans réseau, n'essaie pas d'envoyer et passe en hors connexion, puis reprend au retour", async () => {
+    const { sync, sent } = fakeClient({ session: true, remote: [] });
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const off = await sync.sync(stored, [ev('a', '2026-12-13T10:00:00Z')]);
+    expect(off.events).toBeNull();
     expect(sync.status()).toBe('offline');
+    expect(sent).toHaveLength(0);
+    online.mockReturnValue(true);
+    const back = await sync.sync(stored, [ev('a', '2026-12-13T10:00:00Z')]);
+    expect(back.error).toBeNull();
+    expect(sent).toHaveLength(1);
+    online.mockRestore();
   });
 
   it("un tournoi sans lien avec la base n'est pas synchronisé", async () => {

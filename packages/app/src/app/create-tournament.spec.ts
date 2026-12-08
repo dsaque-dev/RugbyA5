@@ -12,7 +12,7 @@ const teams = [
   { id: 't4', name: 'Amazones', category: 'OPEN_F', club },
 ];
 const tournaments = [
-  { id: 'T5M', category: 'OPEN_M', season_dates: { kind: 'open', round_number: 5 } },
+  { id: 'T5M', category: 'OPEN_M', date: '2026-12-12', half_day: 'afternoon', season_dates: { kind: 'open', round_number: 5 } },
   { id: 'T3', category: null, season_dates: { kind: 'feria', round_number: 3 } },
 ];
 const registrations = [
@@ -65,6 +65,15 @@ describe('Nouveau tournoi : calendrier', () => {
     expect(c['name']()).toBe('D5 Open féminin');
     expect(c['weekendMin']()).toBe('2026-12-12');
     expect(c['weekendMax']()).toBe('2026-12-13');
+  });
+
+  it("reprend le jour et la demi-journée attribués au club", () => {
+    const c = setup();
+    c['setCalendarDate']('s1|open|5');
+    expect(c['date']()).toBe('2026-12-13');
+    c['setCategory']('OPEN_M');
+    expect(c['date']()).toBe('2026-12-12');
+    expect(c['start']()).toBe('14:00');
   });
 
   it('une féria n\'a pas de catégorie et ne propose que les formats de féria', () => {

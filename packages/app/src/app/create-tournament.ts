@@ -3,6 +3,7 @@ import { composePools, recommendHalfMinutes, seededRandom, type CategoryCode } f
 import { CATEGORY_LABELS, FORMATS, programFor, type FormatChoice } from './formats';
 import type { StoredTournament } from './storage';
 import { AccountService, TEAM_CATEGORIES } from './account.service';
+import { defaultStart } from './hosting';
 import { dateLabel, frWeekend } from './season-calendar';
 import { TournamentService } from './tournament.service';
 
@@ -222,7 +223,16 @@ export class CreateTournament {
   protected setCategory(code: string): void {
     this.category.set(code);
     this.suggestName();
+    this.applyAttribution();
     this.preselect();
+  }
+
+  /** Tournoi déjà attribué à un club : le jour et la demi-journée attribués sont repris (premier match l'après-midi ou le matin). */
+  private applyAttribution(): void {
+    const t = this.linked();
+    if (!t) return;
+    this.date.set(t.date);
+    this.start.set(defaultStart(t.half_day));
   }
 
   /** Retient d'office les équipes inscrites au tournoi choisi. */
@@ -323,6 +333,7 @@ export class CreateTournament {
       this.date.set(this.weekendMax() ?? d.saturday);
     }
     this.suggestName();
+    this.applyAttribution();
     this.preselect();
   }
 

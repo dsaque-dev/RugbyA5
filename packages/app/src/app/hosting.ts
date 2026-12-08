@@ -35,6 +35,12 @@ export function defaultFormat(kind: string): { format_key: string; max_teams: nu
   return kind === 'feria' ? { format_key: 'feria-12', max_teams: 12 } : { format_key: 'open-8-1t', max_teams: 8 };
 }
 
+/** Saison à gérer par défaut : celle en cours aujourd'hui, sinon la prochaine à venir, sinon la plus récente. */
+export function currentSeason<T extends { starts_on: string; ends_on: string }>(seasons: readonly T[], today: string): T | null {
+  const sorted = seasons.slice().sort((a, b) => a.starts_on.localeCompare(b.starts_on));
+  return sorted.find((s) => s.starts_on <= today && today <= s.ends_on) ?? sorted.find((s) => s.starts_on > today) ?? sorted[sorted.length - 1] ?? null;
+}
+
 /** Les candidatures sont ouvertes jusqu'à la date limite de la saison (incluse). */
 export function offersOpen(closeOn: string | null, today: string): boolean {
   return closeOn !== null && closeOn >= today;
@@ -46,4 +52,9 @@ export function wishLabel(day: string | null, half: string | null): string {
   const h = half === 'morning' ? 'matin' : half === 'afternoon' ? 'après-midi' : '';
   if (d && h) return `${d} ${h}`;
   return d || (h ? h[0]!.toUpperCase() + h.slice(1) : '—');
+}
+
+/** Heure du premier match proposée selon la demi-journée attribuée. */
+export function defaultStart(half: 'morning' | 'afternoon' | null | undefined): string {
+  return half === 'afternoon' ? '14:00' : '09:45';
 }

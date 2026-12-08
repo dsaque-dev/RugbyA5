@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { AccountService, TEAM_CATEGORIES } from './account.service';
-import { offersOpen, wishLabel } from './hosting';
-import { dateLabel, frWeekend } from './season-calendar';
+import { currentSeason, offersOpen, wishLabel } from './hosting';
+import { dateLabel, frDate, frWeekend } from './season-calendar';
 
 /** Représentant d'un club : propose son club pour accueillir un tournoi et suit ses candidatures. */
 @Component({
@@ -12,9 +12,16 @@ import { dateLabel, frWeekend } from './season-calendar';
     @if (acc.myClubs().length === 0) {
       <p class="muted">Ton compte n'est rattaché à aucun club. Demande à l'administrateur de la ligue de t'ajouter comme représentant de ton club.</p>
     } @else {
+      @if (acc.seasons().length > 1) {
+        <label>Saison
+          <select (change)="seasonId.set(val($event))">
+            @for (x of acc.seasons(); track x.id) { <option [value]="x.id" [selected]="x.id === season()?.id">{{ x.label }}</option> }
+          </select>
+        </label>
+      }
       @if (season(); as s) {
         @if (open()) {
-          <p class="muted">Saison {{ s.label }} : candidatures ouvertes jusqu'au {{ s.hosting_offers_close_on }}. L'administrateur respecte le jour et la demi-journée proposés ; il ne choisit que ce que tu laisses indifférent.</p>
+          <p class="muted">Saison {{ s.label }} : candidatures ouvertes jusqu'au {{ fr(s.hosting_offers_close_on ?? '') }}. L'administrateur respecte le jour et la demi-journée proposés ; il ne choisit que ce que tu laisses indifférent.</p>
           <div class="two fields">
             @if (acc.myClubs().length > 1) {
               <label>Club
@@ -57,7 +64,7 @@ import { dateLabel, frWeekend } from './season-calendar';
           <label>Message pour la ligue (facultatif) <input [value]="note()" (input)="note.set(val($event))" placeholder="Terrains, parking, contraintes…" /></label>
           <button type="button" class="primary" [disabled]="!canPropose()" (click)="propose()">Proposer mon club</button>
         } @else {
-          <p class="muted">Les candidatures de la saison {{ s.label }} sont closes{{ s.hosting_offers_close_on ? ' depuis le ' + s.hosting_offers_close_on : '' }}.</p>
+          <p class="muted">Les candidatures de la saison {{ s.label }} sont closes{{ s.hosting_offers_close_on ? ' depuis le ' + fr(s.hosting_offers_close_on ?? '') : '' }}.</p>
         }
       }
       <h3>Mes candidatures</h3>
@@ -92,7 +99,10 @@ export class HostingOffers {
   protected readonly note = signal('');
 
   /** Saison la plus récente. */
-  protected readonly season = computed(() => this.acc.seasons()[0] ?? null);
+  protected readonly seasonId = signal('');
+  protected readonly fr = frDate;
+  /** Saison en cours par défaut (et non la plus récente : la suivante peut déjà être créée). */
+  protected readonly season = computed(() => this.acc.seasons().find((s) => s.id === this.seasonId()) ?? currentSeason(this.acc.seasons(), new Date().toISOString().slice(0, 10)));
   protected readonly open = computed(() => offersOpen(this.season()?.hosting_offers_close_on ?? null, new Date().toISOString().slice(0, 10)));
   protected readonly club = computed(() => this.clubId() || this.acc.myClubs()[0]?.id || '');
   protected readonly dates = computed(() =>

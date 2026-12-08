@@ -19,6 +19,11 @@ describe('calendrier de saison', () => {
     expect(errors).toEqual(['D2 : date manquante', "F1 : 2026-10-04 n'est pas un samedi", 'F2 : même week-end que D1']);
   });
 
+  it('signale une date hors des dates de la saison', () => {
+    const { errors } = buildSeasonDates(['2026-10-03'], [], '2028-08-19', { starts: '2027-09-01', ends: '2028-06-30' });
+    expect(errors).toEqual(['D1 : 3 oct. 2026 est hors de la saison (du 1 sept. 2027 au 30 juin 2028)', 'Finale : 19 août 2028 est hors de la saison (du 1 sept. 2027 au 30 juin 2028)']);
+  });
+
   it('écrit les dates en français', () => {
     expect(frDate('2026-09-01')).toBe('1 sept. 2026');
     expect(frWeekend('2026-09-26')).toBe('26-27 sept. 2026');

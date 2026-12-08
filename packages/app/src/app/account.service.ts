@@ -151,7 +151,7 @@ export class AccountService {
   /** Rôles de l'utilisateur connecté (admin, organisateur et table de marque par tournoi). */
   readonly roles = signal<RoleRow[]>([]);
   /** Libellés des rôles, y compris responsable d'équipe. */
-  readonly roleLabels = computed(() => roleLabels(this.roles(), this.teams().filter((t) => t.managerId && t.managerId === this.userId()).length));
+  readonly roleLabels = computed(() => roleLabels(this.roles(), this.teams().filter((t) => t.managerId && t.managerId === this.userId()).length, this.myClubs().length));
   readonly teams = signal<Team[]>([]);
   readonly clubs = signal<Club[]>([]);
   readonly seasons = signal<Season[]>([]);

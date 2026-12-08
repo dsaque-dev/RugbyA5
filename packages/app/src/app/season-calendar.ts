@@ -15,9 +15,9 @@ export function dateLabel(kind: string, round: number): string {
 
 /**
  * Construit les lignes du calendrier d'une saison à partir des samedis saisis (un par date).
- * Renvoie les erreurs en français : date manquante, jour qui n'est pas un samedi, week-end utilisé deux fois.
+ * Renvoie les erreurs en français : date manquante, date hors de la saison, jour qui n'est pas un samedi, week-end utilisé deux fois.
  */
-export function buildSeasonDates(opens: readonly string[], ferias: readonly string[], final: string): { rows: SeasonDateRow[]; errors: string[] } {
+export function buildSeasonDates(opens: readonly string[], ferias: readonly string[], final: string, bounds?: { starts: string; ends: string }): { rows: SeasonDateRow[]; errors: string[] } {
   const rows: SeasonDateRow[] = [
     ...opens.map((d, i): SeasonDateRow => ({ kind: 'open', round_number: i + 1, weekend_start: d })),
     ...ferias.map((d, i): SeasonDateRow => ({ kind: 'feria', round_number: i + 1, weekend_start: d })),
@@ -27,6 +27,9 @@ export function buildSeasonDates(opens: readonly string[], ferias: readonly stri
   const seen = new Map<string, string>();
   for (const r of rows) {
     const label = dateLabel(r.kind, r.round_number);
+    if (r.weekend_start && bounds?.starts && bounds.ends && (r.weekend_start < bounds.starts || r.weekend_start > bounds.ends)) {
+      errors.push(`${label} : ${frDate(r.weekend_start)} est hors de la saison (du ${frDate(bounds.starts)} au ${frDate(bounds.ends)})`);
+    }
     if (!r.weekend_start) errors.push(`${label} : date manquante`);
     else if (!isSaturday(r.weekend_start)) errors.push(`${label} : ${r.weekend_start} n'est pas un samedi`);
     else {

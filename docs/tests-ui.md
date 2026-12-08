@@ -64,7 +64,7 @@ Pour chaque parcours : étapes, puis résultat attendu.
 
 **P2. Connexion et déconnexion.** Connexion › e-mail › lien › retour dans l'appli. *Attendu* : « Connecté : … », ligne « Rôle : … » cohérente. « Se déconnecter » : retour au visiteur, rôles effacés.
 
-**P3. Équipes (responsable).** Mon compte › Mes équipes : « Nouvelle équipe » en haut, recherche du club par code ou nom, catégorie, nom ; la liste en dessous, avec filtre par catégorie. Modifier et supprimer une équipe (suppression avec confirmation). *Attendu* : nom d'équipe unique par club et catégorie (message sinon) ; une liste rafraîchie après chaque action.
+**P3. Équipes (responsable).** Mon compte › Mes équipes : « Nouvelle équipe » en haut, recherche du club par code ou nom, catégorie, nom ; la liste en dessous, avec filtre par catégorie. Modifier une équipe ; la suppression n'est proposée qu'à l'administrateur (avec confirmation). *Attendu* : nom d'équipe unique par club et catégorie (message sinon) ; une liste rafraîchie après chaque action.
 
 **P4. Clubs et saisons (administrateur).** Onglets Clubs (recherche, ajout, modification, suppression avec confirmation ; un club qui a des équipes ou des tournois ne se supprime pas, avec un message clair en haut de page) et Saisons (calendrier : dates de samedi, jamais deux fois le même week-end). La saison **2026/2027** existe déjà (10 dates d'open, 6 de féria, la finale).
 
