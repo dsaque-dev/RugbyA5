@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import type { Side } from '@rugby-a5/rules';
-import type { MatchState } from '@rugby-a5/tournament';
+import { placementPlaces, type Side } from '@rugby-a5/rules';
+import { finalRanking, type MatchState } from '@rugby-a5/tournament';
 import { formatTime } from './formats';
 import { TournamentService } from './tournament.service';
 
@@ -34,6 +34,7 @@ const STATUS_LABEL: Record<MatchState['status'], string> = {
                   <span>{{ m.id }} · T{{ m.field }} · {{ m.stage === 'pool' ? 'Poule' : 'Classement' }}</span>
                   <span class="status" [class]="'status ' + m.status">{{ m.status === 'played' ? '✓ ' : '' }}{{ label(m) }}</span>
                 </div>
+                @if (placeLabel(m); as pl) { <div class="place">{{ pl }}</div> }
                 <div class="teams">
                   <span>{{ svc.teamName()(m.homeId) }}</span>
                   <span class="vs" [class.final]="m.homeScore !== undefined">{{ m.homeScore ?? '' }}{{ m.homeScore !== undefined ? ' - ' : 'contre' }}{{ m.awayScore ?? '' }}</span>
@@ -73,6 +74,21 @@ const STATUS_LABEL: Record<MatchState['status'], string> = {
             }
           }
         } @else {
+          <h3>Classement final</h3>
+          <table>
+            <thead><tr><th>Place</th><th>Équipe</th></tr></thead>
+            <tbody>
+              @for (r of ranking(); track r.place) {
+                <tr [class.pending]="!r.teamId">
+                  <td>{{ r.place }}{{ r.sharedWith ? ' (ex aequo)' : '' }}</td>
+                  <td>
+                    {{ r.teamId ? svc.teamName()(r.teamId) : 'à déterminer' }}
+                    @if (r.sharedWith) { · {{ svc.teamName()(r.sharedWith) }} }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
           @for (p of svc.state()?.pools ?? []; track p.id) {
             <h3>Poule {{ p.id }} {{ p.complete ? '(terminée)' : '' }}</h3>
             <table>
@@ -80,7 +96,7 @@ const STATUS_LABEL: Record<MatchState['status'], string> = {
               <tbody>
                 @for (r of p.standings; track r.teamId) {
                   <tr>
-                    <td>{{ r.rank }}{{ r.tied ? '*' : '' }}</td>
+                    <td>{{ r.rank }}{{ r.tied && p.complete ? '*' : '' }}</td>
                     <td>{{ svc.teamName()(r.teamId) }}</td>
                     <td>{{ r.played }}</td>
                     <td>{{ r.points }}</td>
@@ -91,7 +107,7 @@ const STATUS_LABEL: Record<MatchState['status'], string> = {
               </tbody>
             </table>
           }
-          <p class="muted">* égalité parfaite : règle de la ligue à appliquer à la main.</p>
+          <p class="muted">* égalité parfaite en fin de poule : règle de la ligue à appliquer à la main.</p>
         }
       </section>
     }
@@ -106,6 +122,25 @@ export class TournamentView {
     for (const m of this.svc.state()?.matches ?? []) by.set(m.slot, [...(by.get(m.slot) ?? []), m]);
     return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([slot, matches]) => ({ slot, matches }));
   });
+
+  private readonly places = computed(() => {
+    const s = this.svc.setup();
+    return s ? placementPlaces(s.program) : new Map();
+  });
+
+  protected readonly ranking = computed(() => {
+    const s = this.svc.setup();
+    const st = this.svc.state();
+    return s && st ? finalRanking(s, st) : [];
+  });
+
+  /** Places en jeu sur un match de classement : « Finale », « Places 3-4 », « Demi-finale · places 9 à 12 ». */
+  protected placeLabel(m: MatchState): string {
+    const p = this.places().get(m.id);
+    if (!p) return '';
+    if (!p.decidesPlaces) return `Demi-finale · places ${p.lo} à ${p.hi}`;
+    return p.lo === 1 ? 'Finale · places 1-2' : `Places ${p.lo}-${p.hi}`;
+  }
 
   protected time(m: MatchState): string {
     return formatTime(m.startMinutes);

@@ -15,6 +15,10 @@ Réalisé : moteur de règles, formats de la ligue en données, validateur de pr
 - [ ] **Inscription d'une équipe par son responsable** : nom de l'équipe, club, **code club**, catégorie ; heure d'inscription enregistrée côté serveur et non modifiable (critère en cas de trop d'équipes, liste d'attente). Clôture le lundi avant 9 h pour un open, le mardi pour une féria (horaires réglables par l'admin).
 - [ ] **Sélection des équipes par l'admin** : liste des équipes inscrites ou déjà connues avec cases à cocher ; cocher une équipe remplit les colonnes du tournoi (nom, club, code club, catégorie, rang régional). Correction et ajout manuels toujours possibles.
 - [ ] **Base d'équipes et de clubs** alimentée par les inscriptions et par l'historique des tournois.
+- [ ] **Formulaire de création de saison** (admin) : libellé (2026/2027), début et fin, date limite des candidatures des clubs, nombre de dates d'open (10 en 2026/2027) et de féria (6), réglables ; pour chaque date, le week-end (samedi) ; la finale régionale.
+- [ ] Calendrier de la saison : candidatures des clubs par date, attribution par l'administrateur (création du tournoi avec le jour et la demi-journée, modifiables), désignation de l'organisateur de chaque tournoi.
+- [ ] **Finale régionale** : un week-end, toutes les catégories au même lieu (un tournoi par catégorie) ; qualification et format à définir avec la ligue.
+- [ ] **Classement régional** par catégorie, recalculé après chaque tournoi open ; il fournit le rang des équipes pour la composition des poules. Grille de points de la ligue à obtenir.
 - [ ] Rôles : admin, club organisateur, table de marque, responsable d'équipe, public.
 - [ ] Page publique : planning, scores en direct, classements.
 - [ ] Synchronisation du journal d'événements avec le serveur au retour du réseau.
@@ -32,6 +36,7 @@ Réalisé : moteur de règles, formats de la ligue en données, validateur de pr
 ## Questions pour la ligue
 
 Règles
+- Catégories : l'open compte-t-il bien six catégories (open masculin, open féminin, masculin +35, mixte, mixte +35, mixte +50) ? La féria n'a pas de +50 pour l'instant.
 - Grille féria : l'équipe de la catégorie au niveau le plus élevé reçoit-elle bien l'écart en essais ? Masculin +35 et mixte +35 sont-ils les niveaux 1 et 3 ?
 - Existe-t-il un classement par catégorie en féria, en plus du classement général ?
 - Égalité parfaite dans une poule (points, différence d'essais, essais marqués) : quelle règle ?
@@ -50,7 +55,11 @@ Inscriptions et données
 - **Code club** : source officielle et liste des clubs avec leurs codes.
 - Feuille de match : limite d'âge des mineurs, durée de conservation des données, validité d'une signature faite à l'écran.
 
+Finale régionale
+- Qui est qualifié (nombre d'équipes par catégorie, selon le classement régional ?), format de chaque catégorie, durée de chaque tournoi sur le week-end.
+
 Retour à la ligue
+- Grille de points du classement régional (par catégorie, après chaque tournoi open).
 - Format des résultats et des feuilles de match attendus par la ligue.
 - Calcul du bouclier régional.
 - Résultats réels de tournois passés pour vérifier que l'application retrouve exactement les classements.

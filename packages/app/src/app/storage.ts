@@ -7,7 +7,7 @@ export interface StoredTournament {
   date: string;
   formatKey: string;
   assignment: Record<string, string>;
-  teams: { id: string; name: string; category?: string; club?: string }[];
+  teams: { id: string; name: string; category?: string; club?: string; clubCode?: string }[];
   halfMinutes: number;
   transitionMinutes: number;
   startMinutes: number;
