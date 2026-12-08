@@ -1,15 +1,15 @@
-:root { font-family: system-ui, sans-serif; color: #1b1f24; background: #f4f6f8; }
+:root { --accent: #e24301; --accent-dark: #c43a00; --navy: #002348; font-family: system-ui, sans-serif; color: #29293d; background: #f0f2f5; }
 body { margin: 0; }
-header { display: flex; justify-content: space-between; align-items: center; padding: .6rem 1rem; background: #002348; color: #fff; }
+header { display: flex; justify-content: space-between; align-items: center; padding: .6rem 1rem; background: #fff; color: var(--navy); box-shadow: 0 1px 6px rgba(0, 0, 0, .1); border-bottom: 4px solid var(--accent); }
 h1 { font-size: 1.1rem; margin: 0; }
 main { max-width: 760px; margin: 0 auto; padding: 1rem; }
-h2 { margin: .5rem 0; } h3 { margin: 1rem 0 .4rem; }
+h2 { margin: .5rem 0; color: var(--navy); } h3 { margin: 1rem 0 .4rem; color: var(--navy); }
 label { display: block; margin: .6rem 0; font-size: .9rem; }
 input, select { display: block; width: 100%; box-sizing: border-box; padding: .5rem; font-size: 1rem; margin-top: .2rem; }
 button { font-size: 1rem; padding: .5rem .8rem; border: 1px solid #b5bcc4; border-radius: 6px; background: #fff; margin: .2rem .2rem .2rem 0; }
-button.primary { background: #002348; color: #fff; border-color: #002348; }
+button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+button.primary:hover:not(:disabled) { background: var(--accent-dark); border-color: var(--accent-dark); }
 button.link { border: 0; background: none; color: #002348; text-decoration: underline; padding: .3rem; }
-header button.link { color: #fff; }
 button.danger { color: #a11; }
 button:disabled { opacity: .5; }
 .row { display: flex; align-items: center; gap: .5rem; }
@@ -18,7 +18,7 @@ button:disabled { opacity: .5; }
 .team .rank { width: auto; }
 .muted { color: #5c6670; font-size: .85rem; }
 .warn { color: #a15000; background: #fff3e0; padding: .4rem .6rem; border-radius: 6px; }
-.tabs button.active { background: #002348; color: #fff; }
+.tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 .match { background: #fff; border-radius: 8px; padding: .6rem .8rem; margin-bottom: .6rem; border: 1px solid #dde2e7; }
 .match.played { border-color: #2e9b63; border-left: 6px solid #2e9b63; background: #eaf7f0; }
 .match .status { padding: .1rem .55rem; border-radius: 999px; font-weight: 600; background: #e5e8eb; color: #3a424a; }
@@ -40,7 +40,7 @@ tr.pending td { color: #8a949e; font-style: italic; }
 .card.static { border: 1px solid #b5bcc4; border-radius: 6px; margin: .3rem 0; flex-direction: column; gap: .2rem; background: #fff; }
 .tabs { display: flex; gap: .3rem; border-bottom: 2px solid #d5dae0; margin: .8rem 0; }
 .tabs button { border: 0; border-radius: 6px 6px 0 0; margin: 0; background: none; color: #444; }
-.tabs button.active { background: #002348; color: #fff; }
+.tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .8rem; }
 table.calendar { border-collapse: collapse; margin-top: .5rem; width: 100%; }
 table.calendar th, table.calendar td { text-align: left; padding: .25rem .5rem; border-top: 1px solid #e3e7eb; }
@@ -81,10 +81,11 @@ h3.band { background: #4472c4; color: #fff; margin: .6rem 0 .3rem; padding: .25r
 .sheet-table.matches td { overflow-wrap: normal; word-break: normal; }
 /* Navigation principale */
 header { gap: .5rem; flex-wrap: wrap; }
-header .brand { display: flex; align-items: center; gap: .5rem; border: 0; background: none; color: #fff; font-size: 1.1rem; font-weight: 700; padding: 0; }
+header .brand { display: flex; align-items: center; gap: .5rem; border: 0; background: none; color: var(--navy); font-size: 1.1rem; font-weight: 700; padding: 0; }
 header nav { display: flex; gap: .25rem; flex-wrap: wrap; }
-header nav button { border: 0; background: transparent; color: #fff; padding: .45rem .8rem; border-radius: 6px; font-size: 1rem; }
-header nav button.active { background: rgba(255, 255, 255, .22); font-weight: 700; }
+header nav button { border: 0; border-bottom: 3px solid transparent; background: transparent; color: #6b7280; padding: .45rem .8rem; border-radius: 0; font-size: 1rem; margin: 0; }
+header nav button:hover { color: var(--navy); }
+header nav button.active { color: var(--navy); font-weight: 700; border-bottom-color: var(--accent); }
 /* Accueil */
 .home { text-align: center; }
 .home .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .75rem; margin: 1.25rem 0; }
