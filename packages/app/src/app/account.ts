@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { TeamsList } from './teams-list';
 import { SeasonForm } from './season-form';
-import { AccountService, TEAM_CATEGORIES } from './account.service';
+import { AccountService, TEAM_CATEGORIES, type Club } from './account.service';
 
 @Component({
   selector: 'app-account',
-  imports: [SeasonForm],
+  imports: [SeasonForm, TeamsList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section>
@@ -19,20 +20,16 @@ import { AccountService, TEAM_CATEGORIES } from './account.service';
           <button type="button" class="link" (click)="acc.signOut()">Se déconnecter</button></p>
 
         <nav class="tabs">
-          <button type="button" [class.active]="tab() === 'equipes'" (click)="tab.set('equipes')">Mes équipes</button>
+          <button type="button" [class.active]="tab() === 'equipes'" (click)="go('equipes')">Mes équipes</button>
           @if (acc.isAdmin()) {
-            <button type="button" [class.active]="tab() === 'toutes'" (click)="tab.set('toutes')">Toutes les équipes</button>
-            <button type="button" [class.active]="tab() === 'clubs'" (click)="tab.set('clubs')">Clubs</button>
-            <button type="button" [class.active]="tab() === 'saisons'" (click)="tab.set('saisons')">Saisons</button>
+            <button type="button" [class.active]="tab() === 'toutes'" (click)="go('toutes')">Toutes les équipes</button>
+            <button type="button" [class.active]="tab() === 'clubs'" (click)="go('clubs')">Clubs</button>
+            <button type="button" [class.active]="tab() === 'saisons'" (click)="go('saisons')">Saisons</button>
           }
         </nav>
 
         @if (tab() === 'equipes') {
-          @for (t of acc.teams(); track t.id) {
-            <div class="card static"><strong>{{ t.name }}</strong><span>{{ labels[t.category] }} · {{ t.club.name }} ({{ t.club.code }})</span></div>
-          } @empty {
-            <p class="muted">Aucune équipe pour l'instant.</p>
-          }
+          <app-teams-list [teams]="mine()" />
           <h3>Nouvelle équipe</h3>
           <label>Code club <input [value]="clubCode()" (input)="clubCode.set(val($event))" /></label>
           <label>Nom de l'équipe <input [value]="teamName()" (input)="teamName.set(val($event))" placeholder="Funky Five Bears" /></label>
@@ -50,17 +47,46 @@ import { AccountService, TEAM_CATEGORIES } from './account.service';
             </select>
           </label>
           <p class="muted">{{ shown().length }} équipe(s)</p>
-          @for (t of shown(); track t.id) {
-            <div class="card static"><strong>{{ t.name }}</strong><span>{{ labels[t.category] }} · {{ t.club.name }} ({{ t.club.code }})</span></div>
-          } @empty {
-            <p class="muted">Aucune équipe.</p>
-          }
+          <app-teams-list [teams]="shown()" />
         } @else if (tab() === 'clubs' && acc.isAdmin()) {
-          @for (c of acc.clubs(); track c.id) { <div class="muted">{{ c.code }} · {{ c.name }} · {{ teamCount(c.id) }} équipe(s)</div> }
-          <h3>Nouveau club</h3>
-          <label>Code <input [value]="newCode()" (input)="newCode.set(val($event))" /></label>
-          <label>Nom <input [value]="newName()" (input)="newName.set(val($event))" /></label>
-          <button type="button" class="primary" [disabled]="!newCode() || !newName()" (click)="addClub()">Ajouter le club</button>
+          <label>Rechercher <input [value]="clubSearch()" (input)="clubSearch.set(val($event))" placeholder="Nom ou code" /></label>
+          <p class="muted">{{ shownClubs().length }} club(s)</p>
+          <table class="calendar clubs">
+            <thead><tr><th>Code</th><th>Club</th><th>Équipes</th><th></th></tr></thead>
+            <tbody>
+              @for (c of shownClubs(); track c.id) {
+                @if (editing() === c.id) {
+                  <tr>
+                    <td><input [value]="editCode()" (input)="editCode.set(val($event))" /></td>
+                    <td><input [value]="editName()" (input)="editName.set(val($event))" /></td>
+                    <td>{{ teamCount(c.id) }}</td>
+                    <td class="actions">
+                      <button type="button" class="primary" [disabled]="!editCode() || !editName()" (click)="saveClub(c.id)">Enregistrer</button>
+                      <button type="button" class="link" (click)="editing.set(null)">Annuler</button>
+                    </td>
+                  </tr>
+                } @else {
+                  <tr>
+                    <td>{{ c.code }}</td>
+                    <td>{{ c.name }}</td>
+                    <td>{{ teamCount(c.id) }}</td>
+                    <td class="actions">
+                      <button type="button" class="link" (click)="edit(c)">Modifier</button>
+                      <button type="button" class="link danger" (click)="removeClub(c)">Supprimer</button>
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+          <button type="button" [class.primary]="!addingClub()" (click)="addingClub.set(!addingClub())">{{ addingClub() ? 'Annuler' : 'Nouveau club' }}</button>
+          @if (addingClub()) {
+            <div class="grid2">
+              <label>Code <input [value]="newCode()" (input)="newCode.set(val($event))" /></label>
+              <label>Nom <input [value]="newName()" (input)="newName.set(val($event))" /></label>
+            </div>
+            <button type="button" class="primary" [disabled]="!newCode() || !newName()" (click)="addClub()">Ajouter le club</button>
+          }
         } @else if (tab() === 'saisons' && acc.isAdmin()) {
           <app-season-form />
         }
@@ -74,7 +100,17 @@ export class Account {
   protected readonly labels = TEAM_CATEGORIES;
   protected readonly categories = Object.entries(TEAM_CATEGORIES);
   protected readonly tab = signal<'equipes' | 'toutes' | 'clubs' | 'saisons'>('equipes');
+  protected readonly mine = computed(() => this.acc.teams().slice().sort((a, b) => a.club.name.localeCompare(b.club.name) || a.category.localeCompare(b.category) || a.name.localeCompare(b.name)));
   protected readonly filter = signal('');
+  protected readonly clubSearch = signal('');
+  protected readonly addingClub = signal(false);
+  protected readonly editing = signal<string | null>(null);
+  protected readonly editCode = signal('');
+  protected readonly editName = signal('');
+  protected readonly shownClubs = computed(() => {
+    const q = this.clubSearch().trim().toLowerCase();
+    return this.acc.clubs().filter((c) => !q || c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q));
+  });
   protected readonly shown = computed(() =>
     this.acc
       .teams()
@@ -89,6 +125,30 @@ export class Account {
   protected readonly category = signal('OPEN_M');
   protected readonly newCode = signal('');
   protected readonly newName = signal('');
+
+  protected edit(c: Club): void {
+    this.message.set('');
+    this.editing.set(c.id);
+    this.editCode.set(c.code);
+    this.editName.set(c.name);
+  }
+
+  protected async saveClub(id: string): Promise<void> {
+    const err = await this.acc.updateClub(id, this.editCode(), this.editName());
+    this.message.set(err ?? '');
+    if (!err) this.editing.set(null);
+  }
+
+  protected async removeClub(c: Club): Promise<void> {
+    if (!confirm(`Supprimer le club « ${c.name} » ?`)) return;
+    this.message.set((await this.acc.deleteClub(c.id)) ?? '');
+  }
+
+  protected go(tab: 'equipes' | 'toutes' | 'clubs' | 'saisons'): void {
+    this.tab.set(tab);
+    this.editing.set(null);
+    this.message.set('');
+  }
 
   protected teamCount(clubId: string): number {
     return this.acc.teams().filter((t) => t.club.id === clubId).length;
@@ -116,6 +176,7 @@ export class Account {
     if (!err) {
       this.newCode.set('');
       this.newName.set('');
+      this.addingClub.set(false);
     }
   }
 }

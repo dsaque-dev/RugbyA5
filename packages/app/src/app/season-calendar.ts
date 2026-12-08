@@ -37,3 +37,23 @@ export function buildSeasonDates(opens: readonly string[], ferias: readonly stri
   }
   return { rows, errors };
 }
+
+const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+
+/** Date en français : 2026-09-26 → « 26 sept. 2026 ». */
+export function frDate(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return `${d} ${MONTHS[(m ?? 1) - 1]} ${y}`;
+}
+
+/** Week-end à partir du samedi : 2026-09-26 → « 26-27 sept. 2026 » (à cheval sur deux mois : « 31 oct.-1 nov. 2026 »). */
+export function frWeekend(saturday: string): string {
+  const sat = new Date(`${saturday}T12:00:00Z`);
+  const sun = new Date(sat.getTime() + 86_400_000);
+  const [y, m, d] = saturday.split('-').map(Number);
+  const sd = sun.getUTCDate();
+  const sm = sun.getUTCMonth();
+  const sy = sun.getUTCFullYear();
+  if (sm === (m ?? 1) - 1) return `${d}-${sd} ${MONTHS[sm]} ${y}`;
+  return `${d} ${MONTHS[(m ?? 1) - 1]}-${sd} ${MONTHS[sm]} ${sy}`;
+}
