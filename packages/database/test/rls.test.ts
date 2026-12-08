@@ -512,3 +512,19 @@ describe('désignation de la table de marque', () => {
     await db.exec(file);
   });
 });
+
+describe('lieu du tournoi', () => {
+  it("l'organisateur renseigne le lieu, le public le lit sur un tournoi publié, un tiers ne le modifie pas", async () => {
+    await as(ORGA, "update public.tournaments set venue = 'Stade Jean-Bouin' where id = $1", [tournamentId]);
+    await db.query("update public.tournaments set venue = 'Stade Charléty' where id = $1", [publicTournamentId]);
+    expect(await as(null, 'select venue from public.tournaments')).toEqual([{ venue: 'Stade Charléty' }]);
+    expect(await as(ORGA, 'select venue from public.tournaments where id = $1', [tournamentId])).toEqual([{ venue: 'Stade Jean-Bouin' }]);
+    expect(await as(OTHER, "update public.tournaments set venue = 'X' where id = $1 returning id", [publicTournamentId])).toHaveLength(0);
+  });
+
+  it('la migration est relançable', async () => {
+    const file = readFileSync(join(MIGRATIONS, '20261209170000_tournament_venue.sql'), 'utf8');
+    await db.exec(file);
+    await db.exec(file);
+  });
+});

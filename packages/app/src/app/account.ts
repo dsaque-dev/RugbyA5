@@ -43,7 +43,7 @@ type Tab = 'equipes' | 'inscriptions' | 'feuilles' | 'marque' | 'candidatures' |
             <button type="button" [class.active]="tab() === 'inscriptions'" (click)="go('inscriptions')">Inscriptions</button>
             @if (acc.organizes()) {
               <button type="button" [class.active]="tab() === 'feuilles'" (click)="go('feuilles')">Feuilles de match</button>
-              <button type="button" [class.active]="tab() === 'marque'" (click)="go('marque')">Table de marque</button>
+              <button type="button" [class.active]="tab() === 'marque'" (click)="go('marque')">Organisation</button>
             }
             @if (acc.myClubs().length > 0) {
               <button type="button" [class.active]="tab() === 'candidatures'" (click)="go('candidatures')">Candidatures</button>

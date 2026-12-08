@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { Account } from './account';
 import { ConfirmDialog, ConfirmService } from './confirm';
+import { LiveScores } from './live-scores';
 import { FORMATS } from './formats';
 import { sheetsToFill, upcomingTournaments } from './home';
 import { RankingPage } from './ranking-page';
@@ -14,7 +15,7 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account' | 'admi
 
 @Component({
   selector: 'app-root',
-  imports: [Account, ConfirmDialog, RankingPage, CreateTournament, TournamentView],
+  imports: [Account, ConfirmDialog, LiveScores, RankingPage, CreateTournament, TournamentView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header>
@@ -62,11 +63,15 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account' | 'admi
                 </button>
               </div>
             }
+            @if (liveToday().length > 0) {
+              <h3>En direct</h3>
+              <app-live-scores [tournaments]="liveToday()" (open)="openPublic($event)" />
+            }
             <h3>Cette semaine</h3>
             @for (t of thisWeek(); track t.id) {
               <button type="button" class="card" [disabled]="!t.live" (click)="openPublic(t.id)">
                 <strong>{{ publicTitle(t) }}</strong>
-                <span>{{ fr(t.date) }}, {{ t.half_day === 'morning' ? 'matin' : 'après-midi' }}{{ t.clubs ? ' · ' + t.clubs.name : '' }}{{ t.live ? ' · suivre les scores' : ' · programme à venir' }}</span>
+                <span>{{ fr(t.date) }}, {{ t.half_day === 'morning' ? 'matin' : 'après-midi' }}{{ t.clubs ? ' · ' + t.clubs.name : '' }}{{ t.venue ? ' · ' + t.venue : '' }}{{ t.live ? ' · suivre les scores' : ' · programme à venir' }}</span>
               </button>
             } @empty {
               <p class="muted">Aucun tournoi prévu dans les 7 prochains jours.</p>
@@ -90,7 +95,7 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account' | 'admi
                 <div class="row">
                   <button type="button" class="card" [disabled]="!r.local && !r.t.live" (click)="r.local ? svc.open(r.local.id) : openPublic(r.t.id)">
                     <strong>{{ publicTitle(r.t) }}</strong>
-                    <span>{{ fr(r.t.date) }}, {{ r.t.half_day === 'morning' ? 'matin' : 'après-midi' }}{{ r.t.clubs ? ' · ' + r.t.clubs.name : ' · club à désigner' }}{{ r.teams ? ' · ' + r.teams + ' équipes' : '' }}</span>
+                    <span>{{ fr(r.t.date) }}, {{ r.t.half_day === 'morning' ? 'matin' : 'après-midi' }}{{ r.t.clubs ? ' · ' + r.t.clubs.name : ' · club à désigner' }}{{ r.t.venue ? ' · ' + r.t.venue : '' }}{{ r.teams ? ' · ' + r.teams + ' équipes' : '' }}</span>
                     <span class="state">{{ r.local ? 'Programme sur cet appareil' : r.t.live ? 'Programme publié' : 'Programme à venir' }}</span>
                   </button>
                   @if (!r.t.live && !r.local && acc.canPrepare(r.t.id)) {
@@ -150,6 +155,8 @@ export class App implements OnInit {
   protected readonly section = signal<Section>('home');
   protected readonly catFilter = signal('');
   private readonly today = () => new Date().toISOString().slice(0, 10);
+  /** Tournois du jour dont le programme est publié. */
+  protected readonly liveToday = computed(() => this.acc.publicTournaments().filter((t) => t.date === this.today() && t.live));
   protected readonly thisWeek = computed(() => upcomingTournaments(this.acc.publicTournaments(), this.today()));
   protected readonly todo = computed(() =>
     sheetsToFill({ userId: this.acc.userId(), teams: this.acc.teams(), registrations: this.acc.registrations(), sheets: this.acc.sheets(), tournaments: this.acc.tournaments(), today: this.today() }),

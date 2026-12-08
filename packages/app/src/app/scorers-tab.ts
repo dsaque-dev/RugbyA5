@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { AccountService } from './account.service';
 import { ConfirmService } from './confirm';
 import { tournamentTitle, tournamentWhen } from './tournament-label';
@@ -8,8 +8,8 @@ import { tournamentTitle, tournamentWhen } from './tournament-label';
   selector: 'app-scorers-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h3>Table de marque</h3>
-    <p class="muted">Les comptes désignés peuvent ouvrir le tournoi et saisir les scores, sans pouvoir le modifier. La personne doit s'être connectée une fois à l'appli.</p>
+    <h3>Lieu du tournoi</h3>
+    <p class="muted">Terrain ou adresse, affiché publiquement avec le tournoi. À laisser vide tant que le lieu n'est pas connu.</p>
     @if (message()) { <p class="banner">{{ message() }}</p> }
     @if (mine().length === 0) {
       <p class="muted">Tu n'organises aucun tournoi pour l'instant.</p>
@@ -19,6 +19,10 @@ import { tournamentTitle, tournamentWhen } from './tournament-label';
           @for (t of mine(); track t.id) { <option [value]="t.id" [selected]="t.id === current()">{{ title(t) }} · {{ when(t) }}</option> }
         </select>
       </label>
+      <label>Lieu <input [value]="venue()" (input)="venue.set(val($event))" maxlength="200" placeholder="Ex. Stade Jean-Bouin, 26 av. du Général Sarrail, Paris 16e" /></label>
+      <button type="button" class="primary" [disabled]="!current()" (click)="saveVenue()">Enregistrer le lieu</button>
+      <h3>Table de marque</h3>
+      <p class="muted">Les comptes désignés peuvent ouvrir le tournoi et saisir les scores, sans pouvoir le modifier. La personne doit s'être connectée une fois à l'appli.</p>
       <ul class="plain">
         @for (s of list(); track s.role_id) {
           <li>{{ s.email }} <button type="button" class="link danger" (click)="remove(s)">Retirer</button></li>
@@ -40,6 +44,7 @@ export class ScorersTab {
   private readonly chosen = signal('');
   protected readonly mine = computed(() => this.acc.tournaments().filter((t) => this.acc.canPrepare(t.id)));
   protected readonly current = computed(() => this.chosen() || this.mine()[0]?.id || '');
+  protected readonly venue = linkedSignal(() => this.mine().find((t) => t.id === this.current())?.venue ?? '');
   protected readonly title = tournamentTitle;
   protected readonly when = tournamentWhen;
 
@@ -60,6 +65,10 @@ export class ScorersTab {
     const id = this.current();
     if (!id) return;
     this.list.set(await this.acc.scorers(id));
+  }
+
+  protected async saveVenue(): Promise<void> {
+    this.message.set((await this.acc.setVenue(this.current(), this.venue())) ?? 'Lieu enregistré.');
   }
 
   protected async add(): Promise<void> {
