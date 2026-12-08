@@ -163,9 +163,18 @@ export class CreateTournament {
   protected readonly dateId = signal('');
   protected readonly nameTouched = signal(false);
   protected readonly chosen = signal<ReadonlySet<string>>(new Set());
+  private readonly teamsTouched = signal(false);
   private readonly acc = inject(AccountService);
 
   constructor() {
+    // Les inscriptions (ou leur sélection par l'administrateur) évoluent pendant que le formulaire est ouvert : tant que les équipes n'ont pas été cochées à la main, on les suit.
+    effect(() => {
+      const wanted = this.candidates().filter((c) => c.registered).map((c) => c.team.id).join(',');
+      untracked(() => {
+        if (!this.linked() || this.teamsTouched() || !wanted) return;
+        if ([...this.chosen()].sort().join(',') !== wanted.split(',').sort().join(',')) this.preselect();
+      });
+    });
     effect(() => {
       const id = this.forTournament();
       const t = id ? this.acc.tournaments().find((x) => x.id === id) : undefined;
@@ -200,7 +209,9 @@ export class CreateTournament {
     const t = this.linked();
     const feria = this.kind() === 'feria' || this.format().feria;
     if (!t && !(this.category() && !feria)) return [];
-    const regs = t ? this.acc.registrations().filter((r) => r.tournament_id === t.id && (r.status === 'registered' || r.status === 'accepted')) : [];
+    const active = t ? this.acc.registrations().filter((r) => r.tournament_id === t.id && (r.status === 'registered' || r.status === 'accepted')) : [];
+    // Une fois la sélection faite par l'administrateur, seules les équipes retenues sont proposées.
+    const regs = active.some((r) => r.status === 'accepted') ? active.filter((r) => r.status === 'accepted') : active;
     const registeredIds = new Set(regs.map((r) => r.team_id));
     const teams = this.acc.teams().filter((team) => registeredIds.has(team.id) || (!feria && team.category === this.category()));
     return teams
@@ -298,6 +309,7 @@ export class CreateTournament {
   }
 
   protected toggle(teamId: string): void {
+    this.teamsTouched.set(true);
     const next = new Set(this.chosen());
     if (next.has(teamId)) next.delete(teamId);
     else next.add(teamId);

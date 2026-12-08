@@ -194,6 +194,23 @@ describe('Nouveau tournoi : calendrier', () => {
   });
 });
 
+describe('équipes retenues par l\'administrateur', () => {
+  it("ne propose que les équipes acceptées dès qu'il y en a, et exclut la liste d'attente", () => {
+    const saved = registrations.map((r) => r.status);
+    registrations[0]!.status = 'accepted';
+    registrations[1]!.status = 'waiting';
+    try {
+      const c = setup();
+      c['setCalendarDate']([...c['calendar']()].find((d: { label: string }) => d.label === 'D5').id);
+      c['setCategory']('OPEN_M');
+      const cands = c['candidates']() as { team: { name: string }; registered: boolean }[];
+      expect(cands.filter((x) => x.registered).map((x) => x.team.name)).toEqual(['Bears']);
+    } finally {
+      registrations.forEach((r, i) => (r.status = saved[i]!));
+    }
+  });
+});
+
 describe('heure de fin du tournoi', () => {
   it("ajoute la durée disponible à l'heure du premier match", () => {
     const c = setup() as unknown as Record<string, any>;
