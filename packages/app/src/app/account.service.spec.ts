@@ -45,4 +45,15 @@ describe('AccountService', () => {
     const { svc } = service();
     expect(svc.signedIn()).toBe(false);
   });
+
+  it('explique un code club déjà pris à la modification', async () => {
+    const { client } = fakeClient(null);
+    const { svc } = (() => {
+      TestBed.resetTestingModule();
+      const failing = { ...client, from: () => ({ select: client.from().select, update: () => ({ eq: async () => ({ error: { code: '23505', message: 'dup' } }) }) }) };
+      TestBed.configureTestingModule({ providers: [{ provide: SUPABASE_CLIENT, useValue: failing }] });
+      return { svc: TestBed.inject(AccountService) };
+    })();
+    expect(await svc.updateClub('c1', '4568R', 'Antony')).toContain('existe déjà');
+  });
 });

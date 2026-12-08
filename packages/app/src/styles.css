@@ -47,3 +47,7 @@ table.calendar th, table.calendar td { text-align: left; padding: .25rem .5rem; 
 table.calendar th { width: 4rem; color: #0b5d3b; }
 table.calendar tr.feria th { color: #8a5a00; }
 table.calendar tr.final { font-weight: 600; }
+table.clubs th, table.clubs td { vertical-align: middle; }
+table.clubs td.actions { white-space: nowrap; text-align: right; }
+table.clubs th { width: auto; }
+table.clubs input { margin: 0; padding: .3rem; }

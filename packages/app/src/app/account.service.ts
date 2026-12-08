@@ -121,4 +121,20 @@ export class AccountService {
     await this.refresh();
     return null;
   }
+
+  /** Administrateur : modifie le code et le nom d'un club. */
+  async updateClub(id: string, code: string, name: string): Promise<string | null> {
+    const { error } = await this.client.from('clubs').update({ code: code.trim(), name: name.trim() }).eq('id', id);
+    if (error) return error.code === '23505' ? 'Ce code club existe déjà.' : error.message;
+    await this.refresh();
+    return null;
+  }
+
+  /** Administrateur : supprime un club qui n'a ni équipe ni tournoi. */
+  async deleteClub(id: string): Promise<string | null> {
+    const { error } = await this.client.from('clubs').delete().eq('id', id);
+    if (error) return error.code === '23503' ? 'Ce club a des équipes ou des tournois : modifie-le plutôt que de le supprimer.' : error.message;
+    await this.refresh();
+    return null;
+  }
 }
