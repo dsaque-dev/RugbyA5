@@ -52,3 +52,5 @@ table.clubs td.actions { white-space: nowrap; text-align: right; }
 table.clubs th { width: auto; }
 table.clubs input { margin: 0; padding: .3rem; }
 .banner { background: #fdecec; border: 1px solid #e3a0a0; color: #8a1c1c; padding: .6rem .8rem; border-radius: 6px; margin: .5rem 0; }
+button.suggestion { display: block; width: 100%; text-align: left; margin: .15rem 0; }
+.picked { color: #0b5d3b; font-weight: 600; }

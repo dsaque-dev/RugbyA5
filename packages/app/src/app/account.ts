@@ -32,14 +32,25 @@ import { AccountService, TEAM_CATEGORIES, type Club } from './account.service';
         @if (tab() === 'equipes') {
           <app-teams-list [teams]="mine()" />
           <h3>Nouvelle équipe</h3>
-          <label>Code club <input [value]="clubCode()" (input)="clubCode.set(val($event))" /></label>
+          <label>Club (code ou nom)
+            <input [value]="clubQuery()" (input)="searchClub(val($event))" placeholder="Tape le code ou le nom du club" autocomplete="off" />
+          </label>
+          @if (pickedClub(); as c) {
+            <p class="picked">✓ {{ c.name }} <span class="muted">({{ c.code }})</span></p>
+          } @else if (clubQuery().trim()) {
+            @for (c of suggestions(); track c.id) {
+              <button type="button" class="suggestion" (click)="pickClub(c)">{{ c.name }} <span class="muted">({{ c.code }})</span></button>
+            } @empty {
+              <p class="muted">Aucun club trouvé : demande à l'administrateur de le créer.</p>
+            }
+          }
           <label>Nom de l'équipe <input [value]="teamName()" (input)="teamName.set(val($event))" placeholder="Funky Five Bears" /></label>
           <label>Catégorie
             <select (change)="category.set(val($event))">
               @for (c of categories; track c[0]) { <option [value]="c[0]" [selected]="c[0] === category()">{{ c[1] }}</option> }
             </select>
           </label>
-          <button type="button" class="primary" [disabled]="!clubCode() || !teamName()" (click)="addTeam()">Créer l'équipe</button>
+          <button type="button" class="primary" [disabled]="!pickedClub() || !teamName()" (click)="addTeam()">Créer l'équipe</button>
         } @else if (tab() === 'toutes' && acc.isAdmin()) {
           <label>Catégorie
             <select (change)="filter.set(val($event))">
@@ -120,11 +131,32 @@ export class Account {
   protected readonly email = signal('');
   protected readonly sent = signal(false);
   protected readonly message = signal('');
-  protected readonly clubCode = signal('');
+  protected readonly clubQuery = signal('');
+  protected readonly picked = signal<Club | null>(null);
+  protected readonly pickedClub = this.picked.asReadonly();
+  protected readonly suggestions = computed(() => {
+    const q = this.clubQuery().trim().toLowerCase();
+    return this.acc.clubs().filter((c) => c.code.toLowerCase().includes(q) || c.name.toLowerCase().includes(q)).slice(0, 8);
+  });
   protected readonly teamName = signal('');
   protected readonly category = signal('OPEN_M');
   protected readonly newCode = signal('');
   protected readonly newName = signal('');
+
+  /** Saisie dans le champ club : le club est retenu dès que le code est exact ou qu'un seul club correspond au texte. */
+  protected searchClub(text: string): void {
+    this.clubQuery.set(text);
+    this.picked.set(null);
+    const q = text.trim().toLowerCase();
+    if (!q) return;
+    const exact = this.acc.clubs().find((c) => c.code.toLowerCase() === q);
+    if (exact) this.pickClub(exact);
+  }
+
+  protected pickClub(c: Club): void {
+    this.picked.set(c);
+    this.clubQuery.set(`${c.name} (${c.code})`);
+  }
 
   protected edit(c: Club): void {
     this.message.set('');
@@ -165,7 +197,9 @@ export class Account {
   }
 
   protected async addTeam(): Promise<void> {
-    const err = await this.acc.addTeam(this.clubCode(), this.teamName(), this.category());
+    const club = this.picked();
+    if (!club) return;
+    const err = await this.acc.addTeam(club.code, this.teamName(), this.category());
     this.message.set(err ?? '');
     if (!err) this.teamName.set('');
   }
