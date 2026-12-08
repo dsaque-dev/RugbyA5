@@ -117,6 +117,7 @@ interface TeamRow {
         <select (change)="window.set(+val($event))">
           @for (w of windows; track w) { <option [value]="w" [selected]="w === window()">{{ hours(w) }}</option> }
         </select>
+        <span class="muted"> · fin du tournoi à {{ endTime() }}</span>
       </label>
       <label>Transition entre deux matchs (minutes) <input type="number" min="0" [value]="transition()" (input)="transition.set(+val($event))" /></label>
       <label>Durée d'une mi-temps (minutes)
@@ -204,6 +205,13 @@ export class CreateTournament {
   protected readonly canCreate = computed(
     () => this.name().trim() !== '' && this.teams().every((t) => t.name.trim() !== ''),
   );
+
+  /** Heure de fin : premier match + durée disponible, au format 12h45. */
+  protected readonly endTime = computed(() => {
+    const [h, m] = this.start().split(':').map(Number);
+    const total = ((h || 0) * 60 + (m || 0) + this.window()) % (24 * 60);
+    return `${Math.floor(total / 60)}h${String(total % 60).padStart(2, '0')}`;
+  });
 
   protected hours(minutes: number): string {
     const m = minutes % 60;
