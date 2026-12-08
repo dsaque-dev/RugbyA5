@@ -10,10 +10,10 @@ La clé publique (« publishable ») sert côté application ; elle est faite po
 | --- | --- |
 | `profiles` | un profil par utilisateur (créé automatiquement à l'inscription) |
 | `clubs` | liste officielle des clubs avec leur code, chargée par l'administrateur |
-| `seasons` | saisons (2026/2027…) avec la date limite des candidatures des clubs (fin septembre) |
+| `seasons` | saisons (2026/2027…) : date limite des candidatures des clubs (fin septembre), nombre de dates d'open (10) et de féria (6), réglables |
 | `club_members` | représentants d'un club (désignés par l'administrateur) |
 | `hosting_offers` | candidatures d'un club pour accueillir un tournoi ; l'administrateur accepte ou refuse |
-| `tournaments` | tournoi d'une saison : open (une catégorie) ou féria, format, horaires, inscriptions, publication |
+| `tournaments` | tournoi d'une saison : numéro de date (D3 = date 3), open (une catégorie) ou féria, format, horaires, inscriptions, publication |
 | `regional_rankings` | classement régional par saison et par catégorie, recalculé après chaque tournoi open |
 | `user_roles` | rôles : `admin` (global), `organizer` et `scorer` (par tournoi) |
 | `teams` | équipes, créées par leur responsable (`manager_id`) ; elles durent d'une saison à l'autre |

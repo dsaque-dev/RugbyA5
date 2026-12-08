@@ -41,6 +41,9 @@ create table public.seasons (
   ends_on date not null check (ends_on > starts_on),
   /** Date limite des candidatures des clubs pour accueillir un tournoi (fin septembre). */
   hosting_offers_close_on date,
+  /** Nombre de dates d'open et de féria de la saison (D1 à D10, F1 à F6 en 2026/2027). */
+  open_dates int not null default 10 check (open_dates >= 0),
+  feria_dates int not null default 6 check (feria_dates >= 0),
   created_at timestamptz not null default now()
 );
 
@@ -53,6 +56,8 @@ create table public.tournaments (
   /** open : une catégorie par tournoi ; feria : toutes les catégories ensemble. */
   kind text not null check (kind in ('open', 'feria')),
   category text check (category in ('OPEN_M', 'P35', 'MIXTE', 'M35', 'OPEN_F')),
+  /** Numéro de la date dans la saison (D3 = 3), pour son type (open ou féria). */
+  round_number int not null check (round_number > 0),
   name text not null,
   date date not null,
   format_key text not null,
@@ -72,6 +77,22 @@ create table public.tournaments (
   check (registration_closes_at is null or registration_opens_at is null or registration_closes_at > registration_opens_at),
   check ((kind = 'open') = (category is not null))
 );
+
+create function public.tournaments_guard() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  max_round int;
+begin
+  select case when new.kind = 'open' then open_dates else feria_dates end into max_round
+  from public.seasons where id = new.season_id;
+  if new.round_number > max_round then
+    raise exception 'La saison n''a que % dates de ce type', max_round;
+  end if;
+  return new;
+end $$;
+
+create trigger tournaments_guard before insert or update of season_id, kind, round_number on public.tournaments
+  for each row execute function public.tournaments_guard();
 
 -- ---------------------------------------------------------------------------
 -- Rôles : admin (global), organizer et scorer (par tournoi). Le responsable d'équipe se déduit de teams.manager_id.
