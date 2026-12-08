@@ -13,6 +13,8 @@ Interface en français. Ce guide dit où tester, avec quels comptes, quels parco
 
 La connexion se fait **par lien magique envoyé par e-mail** : Connexion › saisir l'e-mail › « Recevoir le lien » › ouvrir le lien reçu **dans le même navigateur**. L'adresse de retour autorisée est `http://localhost:4200/**`.
 
+Si le modèle d'e-mail contient le code (voir `supabase/README.md`), l'e-mail contient aussi un **code à 6 chiffres** : après « Recevoir le lien », saisir le code dans « Code à 6 chiffres » › « Valider le code ». Ce chemin marche depuis n'importe quel appareil, sans ouvrir le lien.
+
 Pour un agent, il faut une boîte aux lettres qu'il sait lire (adresse dédiée ou alias), ou que l'humain lui fournisse le lien. Il n'existe pas de connexion par mot de passe. Si c'est bloquant, on peut en ajouter une réservée aux essais : le demander.
 
 ## 3. Comptes de test et rôles
@@ -36,10 +38,6 @@ insert into public.user_roles (user_id, role)
 select id, 'admin' from public.profiles where email = 'admin-test@exemple.fr'
 on conflict do nothing;
 
--- table de marque d'un tournoi (remplacer l'identifiant du tournoi)
-insert into public.user_roles (user_id, role, tournament_id)
-select id, 'scorer', '<id du tournoi>' from public.profiles where email = 'scorer-test@exemple.fr'
-on conflict do nothing;
 ```
 
 Il faut au minimum : un administrateur, un responsable d'équipe, un représentant de club, et un visiteur (sans compte). Un seul compte peut cumuler plusieurs rôles ; mieux vaut plusieurs comptes pour tester les droits.
@@ -48,10 +46,12 @@ Il faut au minimum : un administrateur, un responsable d'équipe, un représenta
 
 Barre du haut, toujours visible : **Accueil · Tournois · Classement · Connexion** (devient **Mon compte** une fois connecté). Le logo ramène à l'accueil.
 
-- **Accueil** : bannière, titre « Rugby A 5 - LIFR », raccourcis, zone « News » (vide).
-- **Tournois** : « Tournois de la ligue » (publiés, tout le monde), puis, **pour les comptes avec un rôle de gestion** (administrateur, organisateur, table de marque) : bouton « Nouveau tournoi » et « Tournois sur cet appareil ».
+- **Accueil** : bannière, titre, raccourcis, puis « À faire » (feuilles de match à remplir, pour un responsable), « Inscriptions ouvertes », « Cette semaine » (tournois des 7 prochains jours).
+- **Tournois** : une seule liste « Tournois de la ligue » avec filtre par catégorie ; chaque carte indique date, demi-journée, club, nombre d'équipes et l'état du programme (à venir, publié, sur cet appareil). Pour l'organisateur ou l'administrateur d'un tournoi sans programme : bouton **« Préparer le programme »**, qui préremplit la création. « Nouveau tournoi » reste pour un tournoi hors calendrier. « Autres tournois sur cet appareil » liste ceux qui ne sont pas au calendrier.
 - **Classement** : classement du championnat, un onglet par catégorie.
-- **Mon compte**, onglets selon le rôle : Mes équipes · Inscriptions · Feuilles de match (organisateur, administrateur) · Candidatures (représentant de club) · Attribution, Toutes les équipes, Tournois, Clubs, Saisons (administrateur).
+- **Mon compte**, onglets selon le rôle : Mes équipes · Inscriptions · Feuilles de match et Table de marque (organisateur, administrateur) · Candidatures (représentant de club).
+- **Administration** (administrateur seulement, dans la barre du haut) : Attribution · Toutes les équipes · Tournois · Clubs · Saisons.
+- **Confirmations** (suppressions, remplacement d'un programme) : boîte dans l'appli, pas du navigateur.
 - **Un tournoi ouvert** : onglets Programme · Matchs · Classements.
 
 Catégories : Open masculin, Open féminin, Masculin +35, Mixte, Mixte +35, Mixte +50.
@@ -80,11 +80,13 @@ La licence est `AAAAMMS` + 6 chiffres : année de naissance, mois de naissance, 
 
 **P9. Saisir un tournoi.** Onglet Matchs : saisir des essais dans « Valider le score », « Modifier le score », « Effacer », forfait, mort subite en cas d'égalité. Onglet Classements : classement final ; l'administrateur voit « Envoyer au classement régional » quand tous les matchs sont joués. *Attendu* : les matchs de classement se remplissent à mesure ; les places en jeu sont indiquées.
 
-**P10. Synchronisation et page publique.** Tournoi créé depuis une date du calendrier déjà attribuée : bouton « Synchroniser » (message d'état). Tournoi **publié** : visiteur sans compte › Tournois › « Tournois de la ligue » › ouvrir : programme, matchs, classements en **lecture seule**, actualisés toutes les 30 secondes ; aucune saisie. *Attendu* : sans connexion, les scores restent sur l'appareil et partent au retour.
+**P10. Synchronisation et page publique.** Tournoi créé depuis une date du calendrier déjà attribuée : indicateur discret ✓ À jour / ⏳ En attente (n modifications) / ⚠ Hors connexion, sans bouton ; envoi automatique à l'ouverture, au retour du réseau et toutes les 20 s. Tournoi **publié** : visiteur sans compte › Tournois › « Tournois de la ligue » › ouvrir : programme, matchs, classements en **lecture seule**, actualisés toutes les 30 secondes ; aucune saisie. *Attendu* : sans connexion, les scores restent sur l'appareil et partent au retour.
 
 **P11. Classement du championnat.** Page Classement : un onglet par catégorie, saison la plus récente, « après la date D3 » ; points 6-5-4-3-2 puis 1 par équipe ayant participé ; égalité départagée par la différence d'essais. Le **mixte +50 n'a pas de classement** (participation seulement).
 
 **P13. Signatures.** (a) Feuille d'équipe : le responsable ouvre sa feuille › « Signer la feuille » › dessine au doigt (ou à la souris) dans la zone › « Valider la signature » ; « Envoyer au club organisateur » n'est possible qu'avec une signature à jour ; modifier la feuille après coup rend la signature caduque (message « à signer de nouveau »). L'organisateur voit la signature, un avertissement si elle manque ou est caduque ; elle figure sur l'impression. (b) Match : dans l'onglet Matchs d'un tournoi, sous un match dont le score est saisi : **Signatures** › « Signer » pour le capitaine de chaque équipe et pour l'arbitre ; « ✓ signée » ; changer le score rend les signatures caduques (« Score modifié : à signer de nouveau »). *Attendu* : une zone vide ou un simple point est refusé ; sans score, pas de signature de match ; le visiteur d'un tournoi publié voit seulement « Match signé : capitaine …, arbitre » (jamais le tracé) ; les tracés ne sont lisibles que de l'administrateur, de l'organisateur et de la table de marque.
+
+**P14. Préparer le programme et table de marque.** (a) Administrateur ou organisateur d'un tournoi attribué sans programme : Tournois › carte du tournoi › « Préparer le programme » : type, date du calendrier, catégorie, **jour et heure** (14h00 si après-midi) et équipes inscrites sont préremplis. Créer : le tournoi s'ouvre. Recréer le même tournoi (autre appareil ou programme publié) : **boîte de confirmation** avant remplacement. (b) Mon compte › Table de marque : choisir le tournoi, saisir l'e-mail d'un compte connecté au moins une fois › « Désigner » ; message clair si le compte est inconnu ; « Retirer » avec confirmation. Le compte désigné peut saisir les scores mais pas modifier le tournoi. (c) *Arbitres* : dans un programme à 2 poules, aucune équipe n'arbitre un match d'une équipe de son club (sauf cas inévitable, signalé avant création).
 
 **P12. Hors ligne.** Couper le réseau après connexion : l'accueil, la saisie d'un tournoi local déjà ouvert et le Programme restent utilisables ; les rôles du dernier chargement sont gardés sur l'appareil.
 
@@ -98,7 +100,6 @@ La licence est `AAAAMMS` + 6 chiffres : année de naissance, mois de naissance, 
 
 - **Les droits réels sont dans la base**, pas dans l'interface : un bouton absent n'est pas une preuve, tenter l'action avec un mauvais compte doit échouer côté serveur.
 - La page Tournois publique ne montre que les tournois **publiés**. Un tournoi publié sans programme affiche « programme à venir ».
-- Le rôle « table de marque » n'a pas encore d'écran d'attribution (SQL uniquement).
 - Les licences, noms et feuilles de match sont des données personnelles : visibles seulement du responsable de l'équipe, de l'organisateur, de la table de marque et de l'administrateur, jamais du public.
 - Une erreur d'accès (ligne de sécurité) affichée à l'écran n'est un défaut que si le compte aurait dû y avoir droit.
 

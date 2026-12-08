@@ -457,6 +457,29 @@ export class AccountService {
     return null;
   }
 
+  /** Connexion avec le code à 6 chiffres reçu par e-mail (même e-mail que le lien) : fonctionne depuis n'importe quel appareil. */
+  async verifyCode(email: string, token: string): Promise<string | null> {
+    const { error } = await this.client.auth.verifyOtp({ email: email.trim(), token: token.trim(), type: 'email' });
+    return error ? 'Code incorrect ou expiré. Demande un nouveau code.' : null;
+  }
+
+  /** Table de marque d'un tournoi (administrateur ou club organisateur) : comptes désignés pour saisir les scores. */
+  async scorers(tournamentId: string): Promise<{ role_id: string; email: string }[]> {
+    const { data } = await this.client.rpc('tournament_scorers', { p_tournament: tournamentId });
+    return (data ?? []) as { role_id: string; email: string }[];
+  }
+
+  /** Désigne un compte (par e-mail) comme table de marque. Rend un message d'erreur, ou null. */
+  async assignScorer(tournamentId: string, email: string): Promise<string | null> {
+    const { data, error } = await this.client.rpc('assign_scorer', { p_tournament: tournamentId, p_email: email });
+    return error ? error.message : ((data as string | null) ?? null);
+  }
+
+  async removeScorer(roleId: string): Promise<string | null> {
+    const { error } = await this.client.rpc('remove_scorer', { p_role: roleId });
+    return error ? error.message : null;
+  }
+
   /** Administrateur : rattache un compte (par e-mail) à un club comme représentant. */
   async addClubMember(email: string, clubId: string): Promise<string | null> {
     const found = await this.client.from('profiles').select('id').ilike('email', email.trim()).limit(1);

@@ -2,14 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } 
 import { Account } from './account';
 import { ConfirmDialog, ConfirmService } from './confirm';
 import { FORMATS } from './formats';
+import { sheetsToFill, upcomingTournaments } from './home';
 import { RankingPage } from './ranking-page';
 import { dateLabel, frDate } from './season-calendar';
-import { AccountService, TEAM_CATEGORIES, type PublicTournamentRow } from './account.service';
+import { AccountService, registrationOpen, TEAM_CATEGORIES, type PublicTournamentRow } from './account.service';
 import { CreateTournament } from './create-tournament';
 import { TournamentService } from './tournament.service';
 import { TournamentView } from './tournament-view';
 
-type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account';
+type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account' | 'admin';
 
 @Component({
   selector: 'app-root',
@@ -26,6 +27,7 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account';
         <button type="button" [class.active]="section() === 'tournaments'" (click)="go('tournaments')">Tournois</button>
         <button type="button" [class.active]="section() === 'ranking'" (click)="go('ranking')">Classement</button>
         <button type="button" [class.active]="section() === 'account'" (click)="go('account')">{{ acc.signedIn() ? 'Mon compte' : 'Connexion' }}</button>
+        @if (acc.isAdmin()) { <button type="button" [class.active]="section() === 'admin'" (click)="go('admin')">Administration</button> }
       </nav>
     </header>
     <main>
@@ -40,8 +42,35 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account';
               <button type="button" (click)="go('ranking')">Classement du championnat</button>
               <button type="button" (click)="go('account')">{{ acc.signedIn() ? 'Mon compte' : 'Connexion' }}</button>
             </div>
-            <h3>News</h3>
-            <div class="news"><p class="muted">Aucune actualité pour l'instant.</p></div>
+            @if (todo().length > 0) {
+              <div class="todo">
+                <h3>À faire</h3>
+                @for (s of todo(); track s.teamId + s.tournamentId) {
+                  <button type="button" class="card" (click)="go('account')">
+                    <strong>La feuille de match de {{ s.teamName }} est à remplir</strong>
+                    <span>Tournoi du {{ fr(s.date) }}</span>
+                  </button>
+                }
+              </div>
+            }
+            @if (openRegistrations() > 0 && acc.signedIn() && acc.teams().length > 0) {
+              <div class="todo">
+                <h3>Inscriptions ouvertes</h3>
+                <button type="button" class="card" (click)="go('account')">
+                  <strong>{{ openRegistrations() }} tournoi{{ openRegistrations() > 1 ? 's' : '' }} ouvert{{ openRegistrations() > 1 ? 's' : '' }} aux inscriptions</strong>
+                  <span>Inscris tes équipes dans Mon compte</span>
+                </button>
+              </div>
+            }
+            <h3>Cette semaine</h3>
+            @for (t of thisWeek(); track t.id) {
+              <button type="button" class="card" [disabled]="!t.live" (click)="openPublic(t.id)">
+                <strong>{{ publicTitle(t) }}</strong>
+                <span>{{ fr(t.date) }}, {{ t.half_day === 'morning' ? 'matin' : 'après-midi' }}{{ t.clubs ? ' · ' + t.clubs.name : '' }}{{ t.live ? ' · suivre les scores' : ' · programme à venir' }}</span>
+              </button>
+            } @empty {
+              <p class="muted">Aucun tournoi prévu dans les 7 prochains jours.</p>
+            }
           </section>
         }
         @case ('tournaments') {
@@ -103,7 +132,10 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account';
           <app-ranking-page />
         }
         @case ('account') {
-          <app-account />
+          <app-account scope="account" />
+        }
+        @case ('admin') {
+          <app-account scope="admin" />
         }
       }
     </main>
@@ -117,6 +149,12 @@ export class App implements OnInit {
   private readonly dialog = inject(ConfirmService);
   protected readonly section = signal<Section>('home');
   protected readonly catFilter = signal('');
+  private readonly today = () => new Date().toISOString().slice(0, 10);
+  protected readonly thisWeek = computed(() => upcomingTournaments(this.acc.publicTournaments(), this.today()));
+  protected readonly todo = computed(() =>
+    sheetsToFill({ userId: this.acc.userId(), teams: this.acc.teams(), registrations: this.acc.registrations(), sheets: this.acc.sheets(), tournaments: this.acc.tournaments(), today: this.today() }),
+  );
+  protected readonly openRegistrations = computed(() => this.acc.tournaments().filter((t) => registrationOpen(t) && t.date >= this.today()).length);
   /** Tournoi attribué dont on prépare le programme (null : nouveau tournoi libre). */
   protected readonly prepareId = signal<string | null>(null);
 

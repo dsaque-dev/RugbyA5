@@ -478,3 +478,37 @@ describe('signatures', () => {
     await db.exec(file);
   });
 });
+
+describe('désignation de la table de marque', () => {
+  const NEW = '00000000-0000-0000-0000-0000000000a1';
+  beforeEach(async () => {
+    await db.query("insert into auth.users (id, email) values ($1, 'marque@club.fr')", [NEW]);
+  });
+
+  it("l'organisateur du tournoi désigne une table de marque par e-mail, la liste et la retire", async () => {
+    expect(await as(ORGA, "select public.assign_scorer($1, 'Marque@Club.fr') as r", [tournamentId])).toEqual([{ r: null }]);
+    const list = await as<{ role_id: string; email: string }>(ORGA, 'select * from public.tournament_scorers($1)', [tournamentId]);
+    expect(list.map((x) => x.email).sort()).toContain('marque@club.fr');
+    await as(ORGA, 'select public.remove_scorer($1)', [list.find((x) => x.email === 'marque@club.fr')!.role_id]);
+    expect((await as<{ email: string }>(ORGA, 'select * from public.tournament_scorers($1)', [tournamentId])).map((x) => x.email)).not.toContain('marque@club.fr');
+  });
+
+  it("un compte inconnu renvoie un message, un tiers ou la table de marque sont refusés", async () => {
+    const [r] = await as<{ r: string }>(ADMIN, "select public.assign_scorer($1, 'personne@club.fr') as r", [tournamentId]);
+    expect(r!.r).toContain("doit d'abord se connecter");
+    await rejected(OTHER, "select public.assign_scorer($1, 'marque@club.fr')", [tournamentId]);
+    await rejected(SCORER, "select public.assign_scorer($1, 'marque@club.fr')", [tournamentId]);
+    await rejected(null, "select public.assign_scorer($1, 'marque@club.fr')", [tournamentId]);
+    expect(await as(OTHER, 'select * from public.tournament_scorers($1)', [tournamentId])).toHaveLength(0);
+  });
+
+  it("l'organisateur d'un autre tournoi ne peut pas désigner ici", async () => {
+    await rejected(ORGA, "select public.assign_scorer($1, 'marque@club.fr')", [publicTournamentId]);
+  });
+
+  it('la migration est relançable', async () => {
+    const file = readFileSync(join(MIGRATIONS, '20261209150000_scorer_assignment.sql'), 'utf8');
+    await db.exec(file);
+    await db.exec(file);
+  });
+});

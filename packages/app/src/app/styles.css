@@ -14,3 +14,10 @@
 .filters button { border-radius: 999px; padding: 0.25rem 0.75rem; }
 .filters button.active { background: #002348; color: #fff; border-color: #002348; }
 .card .state { display: block; font-size: 0.8rem; color: #6b7280; }
+
+ul.plain { list-style: none; padding: 0; }
+ul.plain li { padding: 0.25rem 0; }
+
+.home .card { display: block; width: 100%; text-align: left; margin: 0.4rem 0; }
+.home .card span { display: block; font-size: 0.85rem; color: #6b7280; }
+.home .todo h3 { color: #e24301; }
