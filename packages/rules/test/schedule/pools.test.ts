@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { composePools, clubConflicts, seededRandom, seedOrder, findTemplate, checkAssignment } from '../../src/index.js';
+import { composePools, clubConflicts, refereeClubConflicts, seededRandom, seedOrder, findTemplate, checkAssignment } from '../../src/index.js';
 
 const ranked = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `t${i + 1}`, regionalRank: i + 1 }));
 
@@ -55,6 +55,35 @@ describe('composition des poules', () => {
     const p = findTemplate('open-4')!.program;
     expect(() => composePools(p, ranked(5), seededRandom(1))).toThrow(RangeError);
     expect(() => composePools(p, [...ranked(3), { id: 't1' }], seededRandom(1))).toThrow(RangeError);
+  });
+
+  describe('arbitres du même club', () => {
+    for (const [key, n] of [['open-8-1t', 8], ['open-10', 10]] as const) {
+      it(`${key} : une équipe n'arbitre jamais un match d'une équipe de son club`, () => {
+        const program = findTemplate(key)!.program;
+        for (const pair of [[1, 2], [1, 3], [2, 5], [3, 4]]) {
+          const teams = ranked(n).map((t, i) => ({ ...t, club: pair.includes(i + 1) ? 'RCP' : t.id }));
+          const a = composePools(program, teams, seededRandom(7));
+          expect(refereeClubConflicts(program, a, teams), `${key} ${pair}`).toEqual([]);
+          expect(clubConflicts(program, a, teams)).toEqual([]);
+        }
+      });
+    }
+
+    it("open-6 : deux équipes du même club ne peuvent pas toujours être évitées (1 arbitrage au minimum), mais jamais plus", () => {
+      const program = findTemplate('open-6')!.program;
+      const teams = ranked(6).map((t, i) => ({ ...t, club: i < 2 ? 'RCP' : t.id }));
+      const a = composePools(program, teams, seededRandom(7));
+      expect(refereeClubConflicts(program, a, teams).length).toBeLessThanOrEqual(1);
+      expect(clubConflicts(program, a, teams)).toEqual([]);
+    });
+
+    it('signale un arbitre du même club quand le tirage ne peut pas l\'éviter', () => {
+      const program = findTemplate('open-4')!.program;
+      const teams = ranked(4).map((t) => ({ ...t, club: t.id === 't1' || t.id === 't2' ? 'X' : t.id }));
+      const a = composePools(program, teams, seededRandom(1));
+      expect(refereeClubConflicts(program, a, teams).length).toBeGreaterThan(0);
+    });
   });
 
   describe('séparation des clubs', () => {

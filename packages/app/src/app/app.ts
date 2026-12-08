@@ -1,17 +1,21 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { Account } from './account';
+import { ConfirmDialog, ConfirmService } from './confirm';
+import { LiveScores } from './live-scores';
+import { FORMATS } from './formats';
+import { sheetsToFill, upcomingTournaments } from './home';
 import { RankingPage } from './ranking-page';
 import { dateLabel, frDate } from './season-calendar';
-import { AccountService, TEAM_CATEGORIES, type PublicTournamentRow } from './account.service';
+import { AccountService, registrationOpen, TEAM_CATEGORIES, type PublicTournamentRow } from './account.service';
 import { CreateTournament } from './create-tournament';
 import { TournamentService } from './tournament.service';
 import { TournamentView } from './tournament-view';
 
-type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account';
+type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account' | 'admin';
 
 @Component({
   selector: 'app-root',
-  imports: [Account, RankingPage, CreateTournament, TournamentView],
+  imports: [Account, ConfirmDialog, LiveScores, RankingPage, CreateTournament, TournamentView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header>
@@ -24,6 +28,7 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account';
         <button type="button" [class.active]="section() === 'tournaments'" (click)="go('tournaments')">Tournois</button>
         <button type="button" [class.active]="section() === 'ranking'" (click)="go('ranking')">Classement</button>
         <button type="button" [class.active]="section() === 'account'" (click)="go('account')">{{ acc.signedIn() ? 'Mon compte' : 'Connexion' }}</button>
+        @if (acc.isAdmin()) { <button type="button" [class.active]="section() === 'admin'" (click)="go('admin')">Administration</button> }
       </nav>
     </header>
     <main>
@@ -38,8 +43,39 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account';
               <button type="button" (click)="go('ranking')">Classement du championnat</button>
               <button type="button" (click)="go('account')">{{ acc.signedIn() ? 'Mon compte' : 'Connexion' }}</button>
             </div>
-            <h3>News</h3>
-            <div class="news"><p class="muted">Aucune actualité pour l'instant.</p></div>
+            @if (todo().length > 0) {
+              <div class="todo">
+                <h3>À faire</h3>
+                @for (s of todo(); track s.teamId + s.tournamentId) {
+                  <button type="button" class="card" (click)="go('account')">
+                    <strong>La feuille de match de {{ s.teamName }} est à remplir</strong>
+                    <span>Tournoi du {{ fr(s.date) }}</span>
+                  </button>
+                }
+              </div>
+            }
+            @if (openRegistrations() > 0 && acc.signedIn() && acc.teams().length > 0) {
+              <div class="todo">
+                <h3>Inscriptions ouvertes</h3>
+                <button type="button" class="card" (click)="go('account')">
+                  <strong>{{ openRegistrations() }} tournoi{{ openRegistrations() > 1 ? 's' : '' }} ouvert{{ openRegistrations() > 1 ? 's' : '' }} aux inscriptions</strong>
+                  <span>Inscris tes équipes dans Mon compte</span>
+                </button>
+              </div>
+            }
+            @if (liveToday().length > 0) {
+              <h3>En direct</h3>
+              <app-live-scores [tournaments]="liveToday()" (open)="openPublic($event)" />
+            }
+            <h3>Cette semaine</h3>
+            @for (t of thisWeek(); track t.id) {
+              <button type="button" class="card" [disabled]="!t.live" (click)="openPublic(t.id)">
+                <strong>{{ publicTitle(t) }}</strong>
+                <span>{{ fr(t.date) }}, {{ t.half_day === 'morning' ? 'matin' : 'après-midi' }}{{ t.clubs ? ' · ' + t.clubs.name : '' }}{{ t.venue ? ' · ' + t.venue : '' }}{{ t.live ? ' · suivre les scores' : ' · programme à venir' }}</span>
+              </button>
+            } @empty {
+              <p class="muted">Aucun tournoi prévu dans les 7 prochains jours.</p>
+            }
           </section>
         }
         @case ('tournaments') {
@@ -49,19 +85,30 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account';
             <section>
               @if (acc.canRunTournaments()) { <button type="button" class="primary" (click)="go('create')">Nouveau tournoi</button> }
               <h2>Tournois de la ligue</h2>
-              @for (t of acc.publicTournaments(); track t.id) {
+              <div class="filters">
+                <button type="button" [class.active]="!catFilter()" (click)="catFilter.set('')">Toutes</button>
+                @for (c of leagueCategories(); track c.code) {
+                  <button type="button" [class.active]="catFilter() === c.code" (click)="catFilter.set(c.code)">{{ c.label }}</button>
+                }
+              </div>
+              @for (r of leagueRows(); track r.t.id) {
                 <div class="row">
-                  <button type="button" class="card" [disabled]="!t.live" (click)="openPublic(t.id)">
-                    <strong>{{ publicTitle(t) }}</strong>
-                    <span>{{ fr(t.date) }}{{ t.clubs ? ' · ' + t.clubs.name : '' }}{{ t.live ? '' : ' · programme à venir' }}</span>
+                  <button type="button" class="card" [disabled]="!r.local && !r.t.live" (click)="r.local ? svc.open(r.local.id) : openPublic(r.t.id)">
+                    <strong>{{ publicTitle(r.t) }}</strong>
+                    <span>{{ fr(r.t.date) }}, {{ r.t.half_day === 'morning' ? 'matin' : 'après-midi' }}{{ r.t.clubs ? ' · ' + r.t.clubs.name : ' · club à désigner' }}{{ r.t.venue ? ' · ' + r.t.venue : '' }}{{ r.teams ? ' · ' + r.teams + ' équipes' : '' }}</span>
+                    <span class="state">{{ r.local ? 'Programme sur cet appareil' : r.t.live ? 'Programme publié' : 'Programme à venir' }}</span>
                   </button>
+                  @if (!r.t.live && !r.local && acc.canPrepare(r.t.id)) {
+                    <button type="button" class="primary" (click)="prepare(r.t.id)">Préparer le programme</button>
+                  }
+                  @if (r.local) { <button type="button" class="link danger" (click)="remove(r.local.id, r.local.name)">Retirer de cet appareil</button> }
                 </div>
               } @empty {
-                <p class="muted">Aucun tournoi publié pour l'instant.</p>
+                <p class="muted">Aucun tournoi pour cette sélection.</p>
               }
-              @if (acc.canRunTournaments()) {
-                <h2>Tournois sur cet appareil</h2>
-                @for (t of svc.list(); track t.id) {
+              @if (acc.canRunTournaments() && offCalendar().length > 0) {
+                <h2>Autres tournois sur cet appareil</h2>
+                @for (t of offCalendar(); track t.id) {
                   <div class="row">
                     <button type="button" class="card" (click)="svc.open(t.id)">
                       <strong>{{ t.name }}</strong>
@@ -69,10 +116,9 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account';
                     </button>
                     <button type="button" class="link danger" (click)="remove(t.id, t.name)">Supprimer</button>
                   </div>
-                } @empty {
-                  <p class="muted">Aucun tournoi pour l'instant.</p>
                 }
-              } @else {
+              }
+              @if (!acc.canRunTournaments()) {
                 <p class="muted">{{ acc.signedIn() ? "Ton compte n'a pas de rôle de gestion de tournoi (administrateur, club organisateur ou table de marque)." : 'Connecte-toi pour créer ou saisir un tournoi.' }}
                   @if (!acc.signedIn()) { <button type="button" class="link" (click)="go('account')">Connexion</button> }</p>
               }
@@ -81,7 +127,7 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account';
         }
         @case ('create') {
           @if (acc.canRunTournaments()) {
-            <app-create-tournament (created)="section.set('tournaments')" />
+            <app-create-tournament [forTournament]="prepareId()" (created)="section.set('tournaments')" />
           } @else {
             <p class="muted">Réservé aux administrateurs, clubs organisateurs et tables de marque connectés.
               <button type="button" class="link" (click)="go('account')">Connexion</button></p>
@@ -91,17 +137,48 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account';
           <app-ranking-page />
         }
         @case ('account') {
-          <app-account />
+          <app-account scope="account" />
+        }
+        @case ('admin') {
+          <app-account scope="admin" />
         }
       }
     </main>
+    <app-confirm-dialog />
   `,
 })
 export class App implements OnInit {
   protected readonly fr = frDate;
   protected readonly svc = inject(TournamentService);
   protected readonly acc = inject(AccountService);
+  private readonly dialog = inject(ConfirmService);
   protected readonly section = signal<Section>('home');
+  protected readonly catFilter = signal('');
+  private readonly today = () => new Date().toISOString().slice(0, 10);
+  /** Tournois du jour dont le programme est publié. */
+  protected readonly liveToday = computed(() => this.acc.publicTournaments().filter((t) => t.date === this.today() && t.live));
+  protected readonly thisWeek = computed(() => upcomingTournaments(this.acc.publicTournaments(), this.today()));
+  protected readonly todo = computed(() =>
+    sheetsToFill({ userId: this.acc.userId(), teams: this.acc.teams(), registrations: this.acc.registrations(), sheets: this.acc.sheets(), tournaments: this.acc.tournaments(), today: this.today() }),
+  );
+  protected readonly openRegistrations = computed(() => this.acc.tournaments().filter((t) => registrationOpen(t) && t.date >= this.today()).length);
+  /** Tournoi attribué dont on prépare le programme (null : nouveau tournoi libre). */
+  protected readonly prepareId = signal<string | null>(null);
+
+  /** Tournois du calendrier, avec la copie présente sur cet appareil et le nombre d'équipes du format. */
+  protected readonly leagueRows = computed(() => {
+    const local = this.svc.list();
+    return this.acc
+      .publicTournaments()
+      .filter((t) => !this.catFilter() || t.category === this.catFilter())
+      .map((t) => ({ t, local: local.find((l) => l.dbTournamentId === t.id), teams: FORMATS.find((f) => f.key === t.live)?.teams ?? 0 }));
+  });
+  protected readonly leagueCategories = computed(() => {
+    const codes = new Set(this.acc.publicTournaments().map((t) => t.category).filter((c): c is string => !!c));
+    return [...codes].map((code) => ({ code, label: TEAM_CATEGORIES[code] ?? code }));
+  });
+  /** Tournois de l'appareil qui ne correspondent à aucun tournoi du calendrier. */
+  protected readonly offCalendar = computed(() => this.svc.list().filter((l) => !l.dbTournamentId));
 
   ngOnInit(): void {
     void this.svc.refresh();
@@ -113,7 +190,7 @@ export class App implements OnInit {
   }
 
   protected async openPublic(id: string): Promise<void> {
-    if (!(await this.svc.openPublic(id))) alert("Le programme de ce tournoi n'est pas encore publié.");
+    if (!(await this.svc.openPublic(id))) await this.dialog.info("Le programme de ce tournoi n'est pas encore publié.");
   }
 
   protected categoryLabel(code: string): string {
@@ -123,10 +200,18 @@ export class App implements OnInit {
   /** Change de rubrique ; quitte le tournoi ouvert pour que « Tournois » affiche la liste. */
   protected go(section: Section): void {
     this.svc.close();
+    this.prepareId.set(null);
     this.section.set(section);
   }
 
+  protected prepare(tournamentId: string): void {
+    this.go('create');
+    this.prepareId.set(tournamentId);
+  }
+
   protected remove(id: string, name: string): void {
-    if (confirm(`Supprimer le tournoi « ${name} » de cet appareil ?`)) void this.svc.remove(id);
+    void this.dialog.ask(`Supprimer le tournoi « ${name} » de cet appareil ?`, 'Supprimer', true).then(async (ok) => {
+      if (ok) await this.svc.remove(id);
+    });
   }
 }

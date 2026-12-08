@@ -1,3 +1,4 @@
+import { cleanSheet, type SheetCoach, type SheetPlayer, type SheetReferee } from './match-sheet';
 /** Un tracé : suite de points [x, y] en pixels de la zone de dessin. */
 export type Stroke = [number, number][];
 
@@ -47,6 +48,12 @@ export function strokesToPath(strokes: readonly Stroke[]): string {
 }
 
 /** Empreinte courte et stable d'un contenu (FNV-1a) : sert à savoir si ce qui est signé a changé. */
+/** Signature d'une feuille enregistrée : absente, à jour, ou caduque (la feuille a changé depuis). */
+export function sheetSignatureState(sheet: { players: SheetPlayer[]; referees: SheetReferee[]; coach: SheetCoach; signature?: SheetSignature | null }): 'none' | 'valid' | 'outdated' {
+  if (!sheet.signature) return 'none';
+  return sheet.signature.content_hash === contentHash(cleanSheet(sheet)) ? 'valid' : 'outdated';
+}
+
 export function contentHash(value: unknown): string {
   const text = JSON.stringify(value);
   let h = 0x811c9dc5;

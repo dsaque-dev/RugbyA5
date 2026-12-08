@@ -24,7 +24,7 @@ const registrations = [
 
 const rankings = [{ team_id: 't2', category: 'OPEN_M', rank: 1 }, { team_id: 't1', category: 'OPEN_M', rank: 4 }];
 
-function setup() {
+function setup(forTournament?: string) {
   const seasons = [
     {
       id: 's1',
@@ -45,7 +45,10 @@ function setup() {
       { provide: TournamentService, useValue: {} },
     ],
   });
-  return TestBed.createComponent(CreateTournament).componentInstance as unknown as Record<string, any>;
+  const fixture = TestBed.createComponent(CreateTournament);
+  if (forTournament) fixture.componentRef.setInput('forTournament', forTournament);
+  fixture.detectChanges();
+  return fixture.componentInstance as unknown as Record<string, any>;
 }
 
 describe('Nouveau tournoi : calendrier', () => {
@@ -74,6 +77,16 @@ describe('Nouveau tournoi : calendrier', () => {
     c['setCategory']('OPEN_M');
     expect(c['date']()).toBe('2026-12-12');
     expect(c['start']()).toBe('14:00');
+  });
+
+  it("« Préparer le programme » : date, catégorie, jour, heure et inscrits sont préremplis", () => {
+    const c = setup('T5M');
+    expect(c['kind']()).toBe('open');
+    expect(c['category']()).toBe('OPEN_M');
+    expect(c['date']()).toBe('2026-12-12');
+    expect(c['start']()).toBe('14:00');
+    expect(c['name']()).toBe('D5 Open masculin');
+    expect(c['chosenCount']()).toBe(2);
   });
 
   it('une féria n\'a pas de catégorie et ne propose que les formats de féria', () => {

@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { ScorersTab } from './scorers-tab';
 import { SheetsOrganizer } from './sheets-organizer';
 import { HostingAdmin } from './hosting-admin';
 import { HostingOffers } from './hosting-offers';
@@ -6,37 +7,48 @@ import { RegistrationsTab } from './registrations-tab';
 import { TournamentsAdmin } from './tournaments-admin';
 import { TeamsList } from './teams-list';
 import { SeasonForm } from './season-form';
+import { ConfirmService } from './confirm';
 import { AccountService, TEAM_CATEGORIES, type Club } from './account.service';
 
-type Tab = 'equipes' | 'inscriptions' | 'feuilles' | 'candidatures' | 'attribution' | 'tournois' | 'toutes' | 'clubs' | 'saisons';
+type Tab = 'equipes' | 'inscriptions' | 'feuilles' | 'marque' | 'candidatures' | 'attribution' | 'tournois' | 'toutes' | 'clubs' | 'saisons';
 
 @Component({
   selector: 'app-account',
-  imports: [SheetsOrganizer, HostingAdmin, HostingOffers, RegistrationsTab, SeasonForm, TeamsList, TournamentsAdmin],
+  imports: [ScorersTab, SheetsOrganizer, HostingAdmin, HostingOffers, RegistrationsTab, SeasonForm, TeamsList, TournamentsAdmin],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section>
-      <h2>Mon compte</h2>
+      <h2>{{ scope() === 'admin' ? 'Administration' : 'Mon compte' }}</h2>
       @if (!acc.signedIn()) {
         <p class="muted">Connecte-toi pour inscrire tes équipes. Un lien de connexion t'est envoyé par e-mail, sans mot de passe. Le suivi des tournois sur cet appareil fonctionne sans compte.</p>
         <label>E-mail <input type="email" [value]="email()" (input)="email.set(val($event))" placeholder="prenom@club.fr" /></label>
         <button type="button" class="primary" [disabled]="!email().includes('@')" (click)="send()">Recevoir le lien</button>
-        @if (sent()) { <p>Lien envoyé : ouvre l'e-mail sur cet appareil et clique dessus.</p> }
+        @if (sent()) {
+          <p>E-mail envoyé. Clique sur le lien depuis cet appareil, ou saisis ici le code à 6 chiffres reçu (utile si tu lis l'e-mail sur un autre appareil).</p>
+          <label>Code à 6 chiffres <input inputmode="numeric" autocomplete="one-time-code" maxlength="6" [value]="code()" (input)="code.set(val($event))" /></label>
+          <button type="button" class="primary" [disabled]="code().trim().length < 6" (click)="verify()">Valider le code</button>
+        }
+      } @else if (scope() === 'admin' && !acc.isAdmin()) {
+        <p class="muted">Réservé aux administrateurs de la ligue.</p>
       } @else {
+        @if (scope() === 'account') {
         <p>Connecté : <strong>{{ acc.email() }}</strong>
           <button type="button" class="link" (click)="acc.signOut()">Se déconnecter</button></p>
         <p class="muted">Rôle : <strong>{{ acc.roleLabels().join(' · ') }}</strong></p>
+        }
 
         <nav class="tabs">
-          <button type="button" [class.active]="tab() === 'equipes'" (click)="go('equipes')">Mes équipes</button>
-          <button type="button" [class.active]="tab() === 'inscriptions'" (click)="go('inscriptions')">Inscriptions</button>
-          @if (acc.organizes()) {
-            <button type="button" [class.active]="tab() === 'feuilles'" (click)="go('feuilles')">Feuilles de match</button>
-          }
-          @if (acc.myClubs().length > 0) {
-            <button type="button" [class.active]="tab() === 'candidatures'" (click)="go('candidatures')">Candidatures</button>
-          }
-          @if (acc.isAdmin()) {
+          @if (scope() === 'account') {
+            <button type="button" [class.active]="tab() === 'equipes'" (click)="go('equipes')">Mes équipes</button>
+            <button type="button" [class.active]="tab() === 'inscriptions'" (click)="go('inscriptions')">Inscriptions</button>
+            @if (acc.organizes()) {
+              <button type="button" [class.active]="tab() === 'feuilles'" (click)="go('feuilles')">Feuilles de match</button>
+              <button type="button" [class.active]="tab() === 'marque'" (click)="go('marque')">Organisation</button>
+            }
+            @if (acc.myClubs().length > 0) {
+              <button type="button" [class.active]="tab() === 'candidatures'" (click)="go('candidatures')">Candidatures</button>
+            }
+          } @else if (acc.isAdmin()) {
             <button type="button" [class.active]="tab() === 'attribution'" (click)="go('attribution')">Attribution</button>
             <button type="button" [class.active]="tab() === 'toutes'" (click)="go('toutes')">Toutes les équipes</button>
             <button type="button" [class.active]="tab() === 'tournois'" (click)="go('tournois')">Tournois</button>
@@ -81,6 +93,8 @@ type Tab = 'equipes' | 'inscriptions' | 'feuilles' | 'candidatures' | 'attributi
           <app-registrations-tab />
         } @else if (tab() === 'feuilles' && acc.organizes()) {
           <app-sheets-organizer />
+        } @else if (tab() === 'marque' && acc.organizes()) {
+          <app-scorers-tab />
         } @else if (tab() === 'candidatures') {
           <app-hosting-offers />
         } @else if (tab() === 'attribution' && acc.isAdmin()) {
@@ -144,9 +158,13 @@ type Tab = 'equipes' | 'inscriptions' | 'feuilles' | 'candidatures' | 'attributi
 })
 export class Account {
   protected readonly acc = inject(AccountService);
+  private readonly dialog = inject(ConfirmService);
   protected readonly labels = TEAM_CATEGORIES;
   protected readonly categories = Object.entries(TEAM_CATEGORIES);
-  protected readonly tab = signal<Tab>('equipes');
+  /** « account » : Mon compte (équipes, inscriptions, feuilles, candidatures) ; « admin » : espace Administration. */
+  readonly scope = input<'account' | 'admin'>('account');
+  protected readonly tab = linkedSignal<Tab>(() => (this.scope() === 'admin' ? 'attribution' : 'equipes'));
+  protected readonly code = signal('');
   protected readonly mine = computed(() => this.acc.teams().slice().sort((a, b) => a.club.name.localeCompare(b.club.name) || a.category.localeCompare(b.category) || a.name.localeCompare(b.name)));
   protected readonly filter = signal('');
   protected readonly mineFilter = signal('');
@@ -210,7 +228,7 @@ export class Account {
   }
 
   protected async removeClub(c: Club): Promise<void> {
-    if (!confirm(`Supprimer le club « ${c.name} » ?`)) return;
+    if (!(await this.dialog.ask(`Supprimer le club « ${c.name} » ?`, 'Supprimer', true))) return;
     this.message.set((await this.acc.deleteClub(c.id)) ?? '');
   }
 
@@ -232,6 +250,12 @@ export class Account {
     const err = await this.acc.sendMagicLink(this.email(), location.origin + location.pathname);
     this.message.set(err ?? '');
     this.sent.set(!err);
+  }
+
+  protected async verify(): Promise<void> {
+    const err = await this.acc.verifyCode(this.email(), this.code());
+    this.message.set(err ?? '');
+    if (!err) this.code.set('');
   }
 
   protected async addTeam(): Promise<void> {
