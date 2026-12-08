@@ -1,0 +1,93 @@
+import { computed, inject, Injectable, InjectionToken, signal } from '@angular/core';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { SUPABASE_KEY, SUPABASE_URL } from './supabase.config';
+
+/** Catégories d'équipe (le +50 mixte n'existe pas encore dans le moteur de règles). */
+export const TEAM_CATEGORIES: Record<string, string> = {
+  OPEN_M: 'Open masculin',
+  OPEN_F: 'Open féminin',
+  P35: 'Masculin +35',
+  MIXTE: 'Mixte',
+  M35: 'Mixte +35',
+  M50: 'Mixte +50',
+};
+
+export interface Club {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export interface Team {
+  id: string;
+  name: string;
+  category: string;
+  club: Club;
+}
+
+export const SUPABASE_CLIENT = new InjectionToken<SupabaseClient>('supabase-client', {
+  providedIn: 'root',
+  factory: () => createClient(SUPABASE_URL, SUPABASE_KEY),
+});
+
+/** Compte de l'utilisateur : connexion par lien magique, équipes et clubs. L'application reste utilisable sans connexion ni réseau. */
+@Injectable({ providedIn: 'root' })
+export class AccountService {
+  private readonly client = inject(SUPABASE_CLIENT);
+
+  readonly email = signal<string | null>(null);
+  readonly isAdmin = signal(false);
+  readonly teams = signal<Team[]>([]);
+  readonly clubs = signal<Club[]>([]);
+  readonly signedIn = computed(() => this.email() !== null);
+
+  constructor() {
+    this.client.auth.onAuthStateChange((_event, session) => {
+      this.email.set(session?.user.email ?? null);
+      if (session) void this.refresh();
+      else {
+        this.isAdmin.set(false);
+        this.teams.set([]);
+      }
+    });
+  }
+
+  /** Envoie le lien de connexion par e-mail. Renvoie un message d'erreur, ou null si tout va bien. */
+  async sendMagicLink(email: string, redirectTo: string): Promise<string | null> {
+    const { error } = await this.client.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: redirectTo } });
+    return error ? error.message : null;
+  }
+
+  async signOut(): Promise<void> {
+    await this.client.auth.signOut();
+  }
+
+  async refresh(): Promise<void> {
+    const clubs = await this.client.from('clubs').select('id, code, name').order('name');
+    this.clubs.set((clubs.data ?? []) as Club[]);
+    const teams = await this.client.from('teams').select('id, name, category, clubs(id, code, name)').order('name');
+    this.teams.set(
+      (teams.data ?? []).map((t) => ({ id: t.id as string, name: t.name as string, category: t.category as string, club: t.clubs as unknown as Club })),
+    );
+    const { data } = await this.client.from('user_roles').select('role').eq('role', 'admin').limit(1);
+    this.isAdmin.set((data ?? []).length > 0);
+  }
+
+  /** Crée une équipe pour le club dont on donne le code. Renvoie un message d'erreur, ou null. */
+  async addTeam(clubCode: string, name: string, category: string): Promise<string | null> {
+    const club = this.clubs().find((c) => c.code.toLowerCase() === clubCode.trim().toLowerCase());
+    if (!club) return "Code club inconnu : demande à l'administrateur de la ligue de créer ton club.";
+    const { error } = await this.client.from('teams').insert({ club_id: club.id, name: name.trim(), category });
+    if (error) return error.code === '23505' ? 'Ce club a déjà une équipe de ce nom dans cette catégorie.' : error.message;
+    await this.refresh();
+    return null;
+  }
+
+  /** Administrateur : crée un club. */
+  async addClub(code: string, name: string): Promise<string | null> {
+    const { error } = await this.client.from('clubs').insert({ code: code.trim(), name: name.trim() });
+    if (error) return error.code === '23505' ? 'Ce code club existe déjà.' : error.message;
+    await this.refresh();
+    return null;
+  }
+}

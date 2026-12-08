@@ -37,3 +37,4 @@ th, td { padding: .35rem .5rem; border-bottom: 1px solid #e5e8eb; text-align: le
 
 .match .place { display: inline-block; margin: .3rem 0 0; padding: .1rem .6rem; border-radius: 999px; background: #fff3cd; color: #6b4e00; font-size: .8rem; font-weight: 600; }
 tr.pending td { color: #8a949e; font-style: italic; }
+.card.static { border: 1px solid #b5bcc4; border-radius: 6px; margin: .3rem 0; flex-direction: column; gap: .2rem; background: #fff; }
