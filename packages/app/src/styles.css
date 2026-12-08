@@ -58,3 +58,16 @@ button.suggestion { display: block; width: 100%; text-align: left; margin: .15re
 .reg .status { color: #0b5d3b; font-weight: 600; white-space: nowrap; }
 label.inline { display: flex; align-items: center; gap: .4rem; }
 label.inline input { width: auto; margin: 0; }
+.sheet { font-size: .9rem; }
+.sheet-head { text-align: center; font-weight: 700; border: 1px solid #4472c4; padding: .4rem; margin-bottom: .6rem; }
+h3.band { background: #4472c4; color: #fff; margin: .6rem 0 .3rem; padding: .25rem .5rem; font-size: 1rem; }
+.sheet .two { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; align-items: start; }
+.sheet-table { border-collapse: collapse; width: 100%; }
+.sheet-table th { background: #4472c4; color: #fff; font-weight: 600; padding: .2rem .4rem; text-align: left; font-size: .8rem; }
+.sheet-table td { border: 1px solid #c9d3e6; padding: .2rem .4rem; }
+.sheet-table td.n, .sheet-table td.c { text-align: center; width: 2.2rem; }
+.sheet-table tr.sep td { background: #dfe7f5; font-style: italic; text-align: center; }
+.sheet-table tr.placement td { background: #f3f6fc; }
+@media (max-width: 800px) { .sheet .two { grid-template-columns: 1fr; } }
+@media print { header, nav.tabs, .no-print { display: none !important; } .sheet { font-size: 10px; } }
+.team select:first-child { grid-column: 1 / -1; }

@@ -23,11 +23,22 @@ describe('modèles de format de la ligue', () => {
     expect(issues.filter((i) => i.code === 'PLAY_TIME_EXCEEDED')).toEqual([]);
   });
 
+  it('8 équipes sur 2 terrains : arbitrages de la feuille de la ligue (x1, x2, x2, x1 par poule) et classement haute / basse', () => {
+    const t = FORMAT_TEMPLATES.find((x) => x.key === 'open-8-2t')!;
+    const refs = (pool: string) =>
+      [1, 2, 3, 4].map((n) => t.program.matches.filter((m) => m.stage === 'pool' && m.referee.kind === 'pos' && m.referee.pool === pool && m.referee.n === n).length);
+    expect(refs('A')).toEqual([1, 2, 2, 1]);
+    expect(refs('B')).toEqual([1, 2, 2, 1]);
+    const ids = t.program.matches.filter((m) => m.stage === 'placement').map((m) => m.id);
+    expect(ids).toEqual(['M7T1', 'M7T2', 'M8T1', 'M8T2', 'M9T1', 'M9T2', 'M10T1', 'M10T2']);
+    expect(validateProgram(t.program).filter((i) => i.severity === 'error')).toEqual([]);
+  });
+
   it('nombre de matchs par format', () => {
     const counts = Object.fromEntries(FORMAT_TEMPLATES.map((t) => [t.key, t.program.matches.length]));
     expect(counts).toEqual({
       'open-3': 6, 'open-4': 8, 'open-5': 10, 'open-6': 9, 'open-7-1t': 12, 'open-7-2t': 12,
-      'open-8-1t': 16, 'open-9': 20, 'open-10': 25, 'feria-12': 24,
+      'open-8-1t': 16, 'open-8-2t': 20, 'open-9': 20, 'open-10': 25, 'feria-12': 24,
     });
   });
 

@@ -7,6 +7,10 @@ export interface StoredTournament {
   date: string;
   /** Catégorie de l'open (absente en féria). */
   category?: string;
+  /** Date du calendrier (« D3 », « F2 »), saison (« 2026/2027 ») et club organisateur, pour l'en-tête de la feuille de programme. */
+  dateLabel?: string;
+  season?: string;
+  host?: string;
   formatKey: string;
   assignment: Record<string, string>;
   teams: { id: string; name: string; category?: string; club?: string; clubCode?: string }[];
