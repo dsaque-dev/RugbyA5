@@ -10,28 +10,47 @@ export function regionalPoints(place: number): number {
 export interface OpenResult {
   teamId: string;
   place: number;
+  /** Différence d'essais sur le tournoi (marqués moins encaissés). */
+  triesDiff?: number;
+  /** Essais marqués sur le tournoi. */
+  tries?: number;
+}
+
+/** Totaux déjà acquis avant les tournois fournis (ex. classement officiel de la ligue après D3). */
+export interface RegionalBase {
+  teamId: string;
+  points: number;
+  triesDiff: number;
+  tries: number;
+  participations: number;
 }
 
 export interface RegionalStanding {
   teamId: string;
   rank: number;
   points: number;
+  triesDiff: number;
+  tries: number;
   tournaments: number;
   /** Nombre de fois à chaque place (index 0 = premières places), pour départager. */
   placeCounts: number[];
 }
 
 /**
- * Classement régional d'une catégorie : cumul des points de tous les opens joués.
- * Égalité de points : plus de 1res places, puis de 2es, etc. (règle provisoire, à confirmer avec la ligue).
+ * Classement régional d'une catégorie : cumul des points de tous les opens joués, à partir de totaux déjà acquis (`base`).
+ * Départage, d'après les classements généraux de la ligue : points, puis différence d'essais, puis essais marqués
+ * (ce dernier critère est une hypothèse : aucun cas dans les documents), puis nombre de 1res places, de 2es, etc.
  * Les équipes encore à égalité parfaite partagent le même rang.
  */
-export function regionalStandings(openResults: readonly (readonly OpenResult[])[]): RegionalStanding[] {
-  const teams = new Map<string, { points: number; tournaments: number; counts: number[] }>();
+export function regionalStandings(openResults: readonly (readonly OpenResult[])[], base: readonly RegionalBase[] = []): RegionalStanding[] {
+  const teams = new Map<string, { points: number; triesDiff: number; tries: number; tournaments: number; counts: number[] }>();
+  for (const b of base) teams.set(b.teamId, { points: b.points, triesDiff: b.triesDiff, tries: b.tries, tournaments: b.participations, counts: [] });
   for (const results of openResults) {
-    for (const { teamId, place } of results) {
-      const t = teams.get(teamId) ?? { points: 0, tournaments: 0, counts: [] };
+    for (const { teamId, place, triesDiff = 0, tries = 0 } of results) {
+      const t = teams.get(teamId) ?? { points: 0, triesDiff: 0, tries: 0, tournaments: 0, counts: [] };
       t.points += regionalPoints(place);
+      t.triesDiff += triesDiff;
+      t.tries += tries;
       t.tournaments += 1;
       t.counts[place - 1] = (t.counts[place - 1] ?? 0) + 1;
       teams.set(teamId, t);
@@ -41,11 +60,15 @@ export function regionalStandings(openResults: readonly (readonly OpenResult[])[
   const rows = [...teams].map(([teamId, t]) => ({
     teamId,
     points: t.points,
+    triesDiff: t.triesDiff,
+    tries: t.tries,
     tournaments: t.tournaments,
     placeCounts: Array.from({ length: depth }, (_, i) => t.counts[i] ?? 0),
   }));
   const compare = (a: (typeof rows)[number], b: (typeof rows)[number]): number => {
     if (a.points !== b.points) return b.points - a.points;
+    if (a.triesDiff !== b.triesDiff) return b.triesDiff - a.triesDiff;
+    if (a.tries !== b.tries) return b.tries - a.tries;
     for (let i = 0; i < depth; i++) if (a.placeCounts[i] !== b.placeCounts[i]) return b.placeCounts[i]! - a.placeCounts[i]!;
     return 0;
   };

@@ -22,6 +22,8 @@ const registrations = [
   { id: 'r4', tournament_id: 'T3', team_id: 't4', category: 'OPEN_F', status: 'accepted' },
 ];
 
+const rankings = [{ team_id: 't2', category: 'OPEN_M', rank: 1 }, { team_id: 't1', category: 'OPEN_M', rank: 4 }];
+
 function setup() {
   const seasons = [
     {
@@ -39,7 +41,7 @@ function setup() {
   ];
   TestBed.configureTestingModule({
     providers: [
-      { provide: AccountService, useValue: { seasons: () => seasons, tournaments: () => tournaments, registrations: () => registrations, teams: () => teams } },
+      { provide: AccountService, useValue: { seasons: () => seasons, tournaments: () => tournaments, registrations: () => registrations, teams: () => teams, rankings: () => rankings } },
       { provide: TournamentService, useValue: {} },
     ],
   });
@@ -89,9 +91,10 @@ describe('Nouveau tournoi : calendrier', () => {
     expect(cands.map((x) => `${x.team.name}${x.registered ? '*' : ''}`)).toEqual(['Bears*', 'Cubs*', 'Grizzlies']);
     expect([...c['chosen']()]).toEqual(['t1', 't2']);
     expect(c['format']().teams).toBe(4);
-    const rows = c['teams']() as { name: string; club: string; clubCode: string }[];
+    const rows = c['teams']() as { name: string; club: string; clubCode: string; rank: string }[];
     expect(rows.slice(0, 2)).toMatchObject([{ name: 'Bears', club: 'Funky Five', clubCode: 'FFB' }, { name: 'Cubs' }]);
     expect(rows[2]!.name).toBe('');
+    expect(rows.slice(0, 2).map((r) => r.rank)).toEqual(['4', '1']);
   });
 
   it('cocher une équipe de plus met à jour la liste et le format', () => {

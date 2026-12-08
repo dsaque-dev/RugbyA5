@@ -79,3 +79,8 @@ L'envoi d'e-mails par défaut de Supabase est limité à quelques messages par h
 Chaque nouvelle migration (dossier `supabase/migrations/`) se colle dans le SQL Editor, une seule fois, dans l'ordre des dates.
 
 - `20261208120000_registration_cancel.sql` : un responsable d'équipe peut annuler l'inscription de son équipe tant que les inscriptions sont ouvertes.
+- `20261208150000_regional_rankings_detail.sql` : détail du classement régional (différence d'essais, essais, participations, dernière date prise en compte).
+
+## Classement régional après D3
+
+`supabase/seed/classement_regional_post_d3.sql` charge le classement général officiel après D3 (54 équipes, 5 catégories ; le +50 n'a pas de classement). À lancer après la migration `20261208150000`. Les équipes qui n'existent pas encore sont créées au nom du premier compte (l'administrateur), à reprendre par leurs responsables ; celles déjà créées par leurs responsables (même club, même catégorie, même nom) sont reprises. Les clubs sont rapprochés par leur nom, sans tenir compte des accents ni des majuscules.
