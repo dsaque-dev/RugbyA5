@@ -68,6 +68,8 @@ L'application se connecte avec un lien magique envoyé par e-mail. Dans Supabase
 - **Site URL** : l'adresse de l'application (en essai local : `http://localhost:4200`).
 - **Redirect URLs** : y ajouter la même adresse (avec `/**` à la fin).
 
+**Prérequis : SMTP personnalisé.** Supabase ne permet de modifier les modèles d'e-mail qu'avec un SMTP personnalisé (Authentication › Emails › Set up SMTP) ; avec l'envoi par défaut, seuls les membres de l'équipe Supabase reçoivent les e-mails.
+
 **Code à 6 chiffres.** Pour se connecter depuis un autre appareil que celui qui lit l'e-mail, l'appli accepte aussi un code. Dans **Authentication → Emails → Magic link**, ajouter dans le modèle une ligne : `Ou saisis ce code dans l'appli : {{ .Token }}`. Le lien continue de fonctionner. Le code expire comme le lien (1 heure par défaut).
 
 L'envoi d'e-mails par défaut de Supabase est limité à quelques messages par heure. Pour la mise en service, brancher un service d'envoi (SMTP) dans **Authentication → Emails**.
