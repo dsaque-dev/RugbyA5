@@ -1,8 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { placementPlaces, type Side } from '@rugby-a5/rules';
-import { finalRanking, type MatchState } from '@rugby-a5/tournament';
+import { finalRanking, type MatchState, type SignRole } from '@rugby-a5/tournament';
 import { TEAM_CATEGORIES } from './account.service';
 import { formatTime } from './formats';
+import { SignaturePad } from './signature-pad';
+import { SignatureView } from './signature-view';
+import type { Signature } from './signature';
 import { ProgrammeSheet } from './programme-sheet';
 import { RegionalUpdate } from './regional-update';
 import { TournamentService } from './tournament.service';
@@ -16,7 +19,7 @@ const STATUS_LABEL: Record<MatchState['status'], string> = {
 
 @Component({
   selector: 'app-tournament-view',
-  imports: [ProgrammeSheet, RegionalUpdate],
+  imports: [ProgrammeSheet, RegionalUpdate, SignaturePad, SignatureView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (svc.current(); as t) {
@@ -74,6 +77,27 @@ const STATUS_LABEL: Record<MatchState['status'], string> = {
                     @if (m.result && m.result.home.handicap + m.result.away.handicap > 0) {
                       <p class="muted">Avec la grille : {{ m.result.home.score }} - {{ m.result.away.score }}</p>
                     }
+                    @if (m.homeScore !== undefined && !m.forfeit) {
+                      <div class="signatures">
+                        <strong>Signatures</strong>
+                        @for (r of signRoles; track r) {
+                          <div class="sign-slot">
+                            <span>{{ signLabel(m, r) }}</span>
+                            @if (svc.signatureOf(m.id, r); as sg) {
+                              <app-signature-view [signature]="sg.signature" [label]="signLabel(m, r)" />
+                              @if (m.signatures[r] === 'valid') { <span class="status played">✓ signée</span> } @else { <span class="warn">Score modifié : à signer de nouveau</span> }
+                            }
+                            @if (signing()?.matchId !== m.id || signing()?.role !== r) {
+                              <button type="button" (click)="signing.set({ matchId: m.id, role: r })">{{ svc.signatureOf(m.id, r) ? 'Refaire' : 'Signer' }}</button>
+                            }
+                          </div>
+                        }
+                        @if (signing()?.matchId === m.id) {
+                          <app-signature-pad [label]="signLabel(m, signing()!.role)" (signed)="saveSignature(m.id, signing()!.role, $event)" (cancelled)="signing.set(null)" />
+                        }
+                        @if (signMessage()) { <p class="warn">{{ signMessage() }}</p> }
+                      </div>
+                    }
                     <div class="forfeit">
                       @if (m.forfeit) {
                         <span>Forfait : {{ svc.teamName()(m.forfeit === 'home' ? m.homeId : m.awayId) }}</span>
@@ -84,7 +108,8 @@ const STATUS_LABEL: Record<MatchState['status'], string> = {
                       }
                     </div>
                   }
-                  @if (m.sharedPlace) { <p class="muted">Égalité : même place pour les deux équipes.</p> }
+                  @if (signedSummary(m); as sm) { <p class="muted">{{ sm }}</p> }
+                @if (m.sharedPlace) { <p class="muted">Égalité : même place pour les deux équipes.</p> }
                 }
               </article>
             }
@@ -136,6 +161,25 @@ export class TournamentView {
   }
 
   protected readonly svc = inject(TournamentService);
+  protected readonly signRoles: SignRole[] = ['home', 'away', 'referee'];
+  protected readonly signing = signal<{ matchId: string; role: SignRole } | null>(null);
+  protected readonly signMessage = signal('');
+
+  protected signLabel(m: MatchState, role: SignRole): string {
+    return role === 'referee' ? 'Arbitre' : `Capitaine ${this.svc.teamName()(role === 'home' ? m.homeId : m.awayId)}`;
+  }
+
+  /** « Signé : capitaine A, arbitre » : visible de tous (repère du journal, sans le tracé). */
+  protected signedSummary(m: MatchState): string {
+    const done = this.signRoles.filter((r) => m.signatures[r] === 'valid').map((r) => this.signLabel(m, r).toLowerCase());
+    return done.length > 0 ? `Match signé : ${done.join(', ')}.` : '';
+  }
+
+  protected async saveSignature(matchId: string, role: SignRole, signature: Signature): Promise<void> {
+    const err = await this.svc.sign(matchId, role, signature);
+    this.signMessage.set(err ?? '');
+    if (!err) this.signing.set(null);
+  }
 
   constructor() {
     // Tournoi publié consulté sans compte : le journal est rechargé régulièrement.

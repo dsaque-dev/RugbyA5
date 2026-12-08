@@ -32,6 +32,9 @@ interface Base {
 }
 
 /** Journal en ajout seul : une correction est un nouvel événement, jamais une modification. */
+/** Qui signe un match : le capitaine de l'équipe 1 (home), celui de l'équipe 2 (away), ou l'arbitre. */
+export type SignRole = 'home' | 'away' | 'referee';
+
 export type TournamentEvent = Base &
   (
     | { type: 'score_entered'; matchId: string; home: number; away: number }
@@ -39,6 +42,8 @@ export type TournamentEvent = Base &
     | { type: 'forfeit_declared'; matchId: string; side: Side }
     | { type: 'forfeit_cleared'; matchId: string }
     | { type: 'sudden_death_won'; matchId: string; side: Side }
+    /** Match signé : seul le repère est dans le journal (public), avec le score signé ; le tracé de la signature reste privé. */
+    | { type: 'match_signed'; matchId: string; role: SignRole; home: number; away: number }
   );
 
 export type MatchStatus = 'waiting' | 'ready' | 'needs_sudden_death' | 'played';
@@ -65,6 +70,8 @@ export interface MatchState {
   bySuddenDeath?: boolean;
   /** Féria, match qui ne mène à aucun autre match : égalité sur le score avec bonus = même place pour les deux équipes. */
   sharedPlace?: boolean;
+  /** Signatures : « valid » si le score signé est le score actuel, « outdated » si le score a changé depuis. */
+  signatures: Partial<Record<SignRole, 'valid' | 'outdated'>>;
   /** Résultat calculé par le moteur de règles (points, bonus). */
   result?: import('@rugby-a5/rules').MatchResult;
 }
