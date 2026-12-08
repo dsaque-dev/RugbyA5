@@ -51,12 +51,13 @@ describe('signatures de match : tournoi', () => {
     await svc.enterScore(id, 3, 2);
     expect(await svc.sign(id, 'home', sig)).toBeNull();
     expect(await svc.sign(id, 'referee', sig)).toBeNull();
-    expect(svc.state()!.matches[0]!.signatures).toEqual({ home: 'valid', referee: 'valid' });
+    expect(await svc.sign(id, 'referee2', sig)).toBeNull();
+    expect(svc.state()!.matches[0]!.signatures).toEqual({ home: 'valid', referee: 'valid', referee2: 'valid' });
     expect(svc.signatureOf(id, 'home')?.score).toEqual({ home: 3, away: 2 });
     await svc.enterScore(id, 3, 3);
-    expect(svc.state()!.matches[0]!.signatures).toEqual({ home: 'outdated', referee: 'outdated' });
+    expect(svc.state()!.matches[0]!.signatures).toEqual({ home: 'outdated', referee: 'outdated', referee2: 'outdated' });
     await svc.sign(id, 'home', sig);
-    expect(svc.state()!.matches[0]!.signatures).toEqual({ home: 'valid', referee: 'outdated' });
+    expect(svc.state()!.matches[0]!.signatures).toEqual({ home: 'valid', referee: 'outdated', referee2: 'outdated' });
   });
 
   it('le journal ne contient que le repère « signé », jamais le tracé', async () => {

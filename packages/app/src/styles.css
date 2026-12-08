@@ -110,7 +110,14 @@ header .brand .logo { height: 40px; width: auto; border-radius: 6px; }
 }
 /* Signatures */
 canvas.signature-pad { display: block; width: 100%; max-width: 320px; aspect-ratio: 320 / 140; border: 2px dashed #b5bcc4; border-radius: 6px; background: #fff; touch-action: none; cursor: crosshair; }
-svg.signature-view { width: 160px; height: auto; border-bottom: 1px solid #b5bcc4; background: #fff; }
-.sign-slot { display: inline-block; vertical-align: top; margin: .3rem .6rem .3rem 0; min-width: 9rem; }
+svg.signature-view { width: 100%; max-width: 220px; height: auto; border-bottom: 1px solid #b5bcc4; background: #fff; }
+.sign-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: .6rem; margin: .4rem 0; }
+.sign-slot { display: flex; flex-direction: column; align-items: flex-start; gap: .35rem; padding: .6rem; border: 1px solid #d5d9de; border-radius: 6px; background: #fff; }
+.sign-slot.done { border-color: #2e9e6a; }
+.sign-slot.stale { border-color: #e24301; }
+.sign-who { font-weight: 600; color: #002348; }
+.sign-empty { display: flex; align-items: center; justify-content: center; width: 100%; max-width: 220px; aspect-ratio: 320 / 140; border: 1px dashed #b5bcc4; border-radius: 4px; color: #6b7280; font-size: .85rem; }
+.sign-state { font-size: .85rem; }
+.sign-state.ok { color: #1e7e4f; font-weight: 600; }
 .sheet-signature { margin: .8rem 0; }
 .signatures { margin: .5rem 0; }
