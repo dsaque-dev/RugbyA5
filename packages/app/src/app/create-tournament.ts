@@ -7,6 +7,7 @@ import { TournamentService } from './tournament.service';
 interface TeamRow {
   name: string;
   club: string;
+  clubCode: string;
   category: CategoryCode;
   rank: string;
 }
@@ -33,6 +34,7 @@ interface TeamRow {
         <div class="team">
           <input [value]="t.name" (input)="update($index, 'name', val($event))" [placeholder]="'Équipe ' + ($index + 1)" />
           <input [value]="t.club" (input)="update($index, 'club', val($event))" placeholder="Club" />
+          <input [value]="t.clubCode" (input)="update($index, 'clubCode', val($event))" placeholder="Code club" />
           @if (format().feria) {
             <select (change)="update($index, 'category', val($event))">
               @for (c of categories; track c[0]) {
@@ -97,7 +99,7 @@ export class CreateTournament {
   }
 
   private blank(n: number): TeamRow[] {
-    return Array.from({ length: n }, () => ({ name: '', club: '', category: 'MIXTE' as CategoryCode, rank: '' }));
+    return Array.from({ length: n }, () => ({ name: '', club: '', clubCode: '', category: 'MIXTE' as CategoryCode, rank: '' }));
   }
 
   protected setFormat(key: string): void {
@@ -140,6 +142,7 @@ export class CreateTournament {
           name: r.name.trim(),
           ...(f.feria ? { category: r.category } : {}),
           ...(r.club.trim() ? { club: r.club.trim() } : {}),
+          ...(r.clubCode.trim() ? { clubCode: r.clubCode.trim() } : {}),
         })),
         halfMinutes: this.half(),
         transitionMinutes: this.transition(),

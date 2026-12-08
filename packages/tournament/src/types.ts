@@ -6,6 +6,8 @@ export interface TeamInfo {
   /** Obligatoire en féria (grille de bonus). */
   category?: CategoryCode;
   club?: string;
+  /** Code du club (saisi à l'inscription de l'équipe). */
+  clubCode?: string;
 }
 
 /** Tout ce qui est décidé avant le tournoi : format, équipes, règles, horaires. */

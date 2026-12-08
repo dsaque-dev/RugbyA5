@@ -185,3 +185,28 @@ describe('suivi de tournoi : égalité en féria', () => {
     expect(m.bySuddenDeath).toBeUndefined();
   });
 });
+
+describe('classement final', () => {
+  it('open 4 équipes : places 1 à 4 selon les matchs de classement', async () => {
+    const { finalRanking } = await import('../src/index.js');
+    const setup = setupOf('open-4');
+    const base = [score('M1', 5, 1), score('M2', 2, 3), score('M3', 3, 3), score('M4', 1, 2), score('M5', 4, 0), score('M6', 2, 1)];
+    let r = finalRanking(setup, projectTournament(setup, base));
+    expect(r.map((x) => x.teamId)).toEqual([undefined, undefined, undefined, undefined]);
+    r = finalRanking(setup, projectTournament(setup, [...base, score('M7', 1, 3), score('M8', 4, 2)]));
+    // M7 : 2e A.2 (home) contre 3e A.3 ; M8 : A.1 contre A.4
+    expect(r.map((x) => x.teamId)).toEqual(['t-A.1', 't-A.4', 't-A.3', 't-A.2']);
+  });
+
+  it('poule unique : classement de poule une fois terminée', async () => {
+    const { finalRanking } = await import('../src/index.js');
+    const setup = setupOf('open-5');
+    const events = setup.program.matches.map((m) => {
+      const h = (m.home as { n: number }).n;
+      const a = (m.away as { n: number }).n;
+      return score(m.id, h < a ? 3 : 0, h < a ? 0 : 3);
+    });
+    const r = finalRanking(setup, projectTournament(setup, events));
+    expect(r.map((x) => x.teamId)).toEqual(['t-A.1', 't-A.2', 't-A.3', 't-A.4', 't-A.5']);
+  });
+});

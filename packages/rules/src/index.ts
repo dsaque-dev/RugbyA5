@@ -12,3 +12,4 @@ export { validateProgram, maxMatchesPerTeam, slotCount } from './schedule/valida
 export { recommendHalfMinutes, slotStartMinutes, HALF_MINUTES_CANDIDATES } from './schedule/duration.js';
 export { composePools, clubConflicts, seedOrder, seededRandom, type SeedTeam, type Random } from './schedule/pools.js';
 export { assignReferees, generateFeria16, type RefereeNeed } from './schedule/generate.js';
+export { placementPlaces, rankGroup, type MatchPlaces, type PlaceRange } from './schedule/places.js';

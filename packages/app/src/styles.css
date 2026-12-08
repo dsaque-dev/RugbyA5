@@ -14,7 +14,7 @@ button.danger { color: #a11; }
 button:disabled { opacity: .5; }
 .row { display: flex; align-items: center; gap: .5rem; }
 .card { flex: 1; text-align: left; display: flex; justify-content: space-between; padding: .8rem; }
-.team { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .4rem; margin-bottom: .4rem; }
+.team { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; margin-bottom: .4rem; }
 .team .rank { width: auto; }
 .muted { color: #5c6670; font-size: .85rem; }
 .warn { color: #a15000; background: #fff3e0; padding: .4rem .6rem; border-radius: 6px; }
@@ -34,3 +34,6 @@ button.edit { background: #fff; color: #14633d; border-color: #2e9b63; }
 .entry input { width: 5rem; text-align: center; margin: 0; }
 table { width: 100%; border-collapse: collapse; background: #fff; }
 th, td { padding: .35rem .5rem; border-bottom: 1px solid #e5e8eb; text-align: left; }
+
+.match .place { display: inline-block; margin: .3rem 0 0; padding: .1rem .6rem; border-radius: 999px; background: #fff3cd; color: #6b4e00; font-size: .8rem; font-weight: 600; }
+tr.pending td { color: #8a949e; font-style: italic; }
