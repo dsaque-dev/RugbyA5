@@ -6,6 +6,7 @@ import { AccountService, TEAM_CATEGORIES, type Team } from './account.service';
   selector: 'app-teams-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (message()) { <p class="banner">{{ message() }}</p> }
     <table class="calendar clubs">
       <thead><tr><th>Équipe</th><th>Catégorie</th><th>Club</th><th></th></tr></thead>
       <tbody>
@@ -48,7 +49,6 @@ import { AccountService, TEAM_CATEGORIES, type Team } from './account.service';
         }
       </tbody>
     </table>
-    @if (message()) { <p class="danger">{{ message() }}</p> }
   `,
 })
 export class TeamsList {

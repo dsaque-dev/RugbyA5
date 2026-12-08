@@ -27,6 +27,7 @@ import { AccountService, TEAM_CATEGORIES, type Club } from './account.service';
             <button type="button" [class.active]="tab() === 'saisons'" (click)="go('saisons')">Saisons</button>
           }
         </nav>
+        @if (message()) { <p class="banner">{{ message() }}</p> }
 
         @if (tab() === 'equipes') {
           <app-teams-list [teams]="mine()" />
@@ -91,7 +92,6 @@ import { AccountService, TEAM_CATEGORIES, type Club } from './account.service';
           <app-season-form />
         }
       }
-      @if (message()) { <p class="danger">{{ message() }}</p> }
     </section>
   `,
 })
