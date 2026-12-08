@@ -133,7 +133,7 @@ export class AccountService {
   /** Administrateur : supprime un club qui n'a ni équipe ni tournoi. */
   async deleteClub(id: string): Promise<string | null> {
     const { error } = await this.client.from('clubs').delete().eq('id', id);
-    if (error) return error.code === '23503' ? 'Ce club a des équipes ou des tournois : modifie-le plutôt que de le supprimer.' : error.message;
+    if (error) return error.code === '23503' ? "Suppression impossible : ce club a des équipes ou accueille des tournois. Modifie-le, ou rattache d'abord ses équipes et ses tournois à un autre club." : error.message;
     await this.refresh();
     return null;
   }
