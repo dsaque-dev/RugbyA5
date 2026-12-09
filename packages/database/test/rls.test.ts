@@ -622,3 +622,39 @@ describe("statut des inscriptions réservé à l'administrateur", () => {
     await db.exec(file);
   });
 });
+
+describe("clôture d'un tournoi et validation des résultats", () => {
+  const state = async () => (await db.query<{ closed: boolean; validated: boolean }>('select closed_at is not null as closed, results_validated_at is not null as validated from public.tournaments where id = $1', [tournamentId])).rows[0]!;
+
+  it("l'organisateur clôture, la table de marque et un tiers sont refusés", async () => {
+    await rejected(SCORER, 'select public.close_tournament($1)', [tournamentId]);
+    await rejected(OTHER, 'select public.close_tournament($1)', [tournamentId]);
+    expect(await as(ORGA, 'select public.close_tournament($1) as r', [tournamentId])).toEqual([{ r: null }]);
+    expect(await state()).toEqual({ closed: true, validated: false });
+  });
+
+  it("seul l'administrateur valide, y compris par une écriture directe", async () => {
+    await as(ORGA, 'select public.close_tournament($1)', [tournamentId]);
+    await rejected(ORGA, 'select public.validate_results($1)', [tournamentId]);
+    await rejected(ORGA, 'update public.tournaments set results_validated_at = now() where id = $1', [tournamentId]);
+    expect(await as(ADMIN, 'select public.validate_results($1) as r', [tournamentId])).toEqual([{ r: null }]);
+    expect(await state()).toEqual({ closed: true, validated: true });
+  });
+
+  it("l'organisateur rouvre avant la validation, plus après", async () => {
+    await as(ORGA, 'select public.close_tournament($1)', [tournamentId]);
+    expect(await as(ORGA, 'select public.reopen_tournament($1) as r', [tournamentId])).toEqual([{ r: null }]);
+    expect(await state()).toEqual({ closed: false, validated: false });
+    await as(ORGA, 'select public.close_tournament($1)', [tournamentId]);
+    await as(ADMIN, 'select public.validate_results($1)', [tournamentId]);
+    expect((await as<{ r: string }>(ORGA, 'select public.reopen_tournament($1) as r', [tournamentId]))[0]!.r).toContain('déjà validés');
+    expect(await as(ADMIN, 'select public.reopen_tournament($1) as r', [tournamentId])).toEqual([{ r: null }]);
+    expect(await state()).toEqual({ closed: false, validated: false });
+  });
+
+  it('la migration est relançable', async () => {
+    const file = readFileSync(join(MIGRATIONS, '20261210110000_tournament_closure.sql'), 'utf8');
+    await db.exec(file);
+    await db.exec(file);
+  });
+});
