@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { AccountService, TEAM_CATEGORIES, type Season } from './account.service';
 import { attributionGrid, type GridCell } from './attribution-grid-data';
+import { ConfirmService } from './confirm';
 import { dateLabel, frWeekend } from './season-calendar';
+import { registrationWindow } from './tournament-label';
 
 /** Grille d'attribution : une ligne par date, une colonne par catégorie ; chaque case dit qui accueille ou combien de clubs sont candidats. */
 @Component({
@@ -16,7 +18,8 @@ import { dateLabel, frWeekend } from './season-calendar';
         <tbody>
           @for (row of rows(); track row.dateId) {
             <tr>
-              <th>{{ row.label }}<br /><span class="muted">{{ row.weekend }}</span></th>
+              <th>{{ row.label }}<br /><span class="muted">{{ row.weekend }}</span>
+                <br /><button type="button" class="link" (click)="openDate(row.dateId, row.label)" [attr.aria-label]="'Ouvrir les inscriptions de ' + row.label">Ouvrir les inscriptions</button></th>
               @for (cell of row.cells; track $index) {
                 <td>
                   @if (cell) {
@@ -64,6 +67,7 @@ import { dateLabel, frWeekend } from './season-calendar';
 })
 export class AttributionGrid {
   protected readonly acc = inject(AccountService);
+  private readonly dialog = inject(ConfirmService);
   readonly season = input.required<Season>();
   protected readonly columns = Object.entries(TEAM_CATEGORIES).map(([code, label]) => ({ code, label }));
   protected readonly message = signal('');
@@ -101,6 +105,25 @@ export class AttributionGrid {
 
   protected halfOf(e: Event): 'morning' | 'afternoon' {
     return this.val(e) === 'afternoon' ? 'afternoon' : 'morning';
+  }
+
+  /** Ouvre les inscriptions de tous les tournois attribués de cette date : ouverture maintenant, clôture 7 jours avant à 23 h 59, tournoi publié. */
+  protected async openDate(dateId: string, label: string): Promise<void> {
+    const todo = this.acc.tournaments().filter((t) => t.season_date_id === dateId && t.clubs && !t.published);
+    const windows = todo.map((t) => ({ t, w: registrationWindow(t.date, 7) })).filter((x) => x.w.closes);
+    if (windows.length === 0) {
+      this.message.set(`${label} : aucun tournoi attribué à ouvrir (déjà ouverts, sans club, ou clôture déjà passée).`);
+      return;
+    }
+    if (!(await this.dialog.ask(`Ouvrir les inscriptions de ${windows.length} tournoi(s) de ${label}, clôture 7 jours avant à 23 h 59, et les publier ?`, 'Ouvrir'))) return;
+    let err: string | null = null;
+    const groups = new Map<string, string[]>();
+    for (const { t, w } of windows) groups.set(w.closes!, [...(groups.get(w.closes!) ?? []), t.id]);
+    for (const [closes, ids] of groups) {
+      err = await this.acc.updateTournaments(ids, { registration_opens_at: windows[0]!.w.opens, registration_closes_at: closes, published: true });
+      if (err) break;
+    }
+    this.message.set(err ?? `${label} : inscriptions ouvertes pour ${windows.length} tournoi(s).`);
   }
 
   protected async assign(c: GridCell): Promise<void> {

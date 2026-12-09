@@ -170,3 +170,11 @@ svg.signature-view { width: 100%; max-width: 220px; height: auto; border-bottom:
 .attribution .cell.pending { background: var(--warn-soft, #fff3d6); }
 .attribution .cell.active { outline: 2px solid var(--accent, #2b5cd6); }
 .attribution-panel { margin-top: 0.8rem; }
+
+.agenda-kinds { margin: 0.4rem 0; }
+.agenda-month { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.4rem; }
+.agenda-day { min-width: 3.4rem; display: grid; justify-items: center; gap: 0; padding: 0.3rem 0.4rem; }
+.agenda-day small { min-height: 1em; font-weight: 700; }
+.agenda-day[data-kind='open'] { background: var(--accent-soft, #e6efff); }
+.agenda-day[data-kind='feria'] { background: var(--warn-soft, #fff3d6); }
+.agenda-day[data-kind='final'] { background: var(--ok-soft, #e3f5e8); }

@@ -326,13 +326,26 @@ export class AccountService {
       .single();
     if (created.error) return created.error.code === '23505' ? 'Cette saison existe déjà.' : created.error.message;
     const id = (created.data as { id: string }).id;
-    const inserted = await this.client.from('season_dates').insert(dates.map((d) => ({ ...d, season_id: id })));
+    const inserted = await this.client.from('season_dates').insert(dates.map((d) => ({ ...d, season_id: id }))).select('id, kind, round_number, weekend_start');
     if (inserted.error) {
       await this.client.from('seasons').delete().eq('id', id);
       return inserted.error.message;
     }
+    // Un tournoi « à attribuer » par date et catégorie (une seule pour une féria) : la grille d'attribution les montre tous.
+    const made = await this.client.from('tournaments').insert(
+      (inserted.data as { id: string; kind: string; round_number: number; weekend_start: string }[]).flatMap((d) =>
+        (d.kind === 'feria' ? [null] : Object.keys(TEAM_CATEGORIES)).map((category) => ({
+          season_date_id: d.id,
+          category,
+          name: hostedTournamentName(d.kind, d.round_number, category),
+          date: d.weekend_start,
+          half_day: 'morning',
+          ...defaultFormat(d.kind),
+        })),
+      ),
+    );
     await this.refresh();
-    return null;
+    return made.error ? `Saison créée, mais ses tournois n'ont pas pu l'être : ${made.error.message}` : null;
   }
 
   /** Administrateur : modifie le code et le nom d'un club. */
