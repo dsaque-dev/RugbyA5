@@ -118,7 +118,10 @@ export class TournamentService {
   /** Au retour du réseau ou de l'appli au premier plan, le tournoi ouvert envoie ses scores sans action de l'utilisateur. */
   private readonly autoSync = (() => {
     if (typeof window === 'undefined') return;
-    const run = (): void => void this.sync();
+    const run = (): void => {
+      void this.sync();
+      void this.syncBackground();
+    };
     // Nouvel essai régulier tant que des modifications attendent.
     setInterval(() => {
       if (this.pending() > 0 && !this.readOnly()) run();
@@ -140,6 +143,33 @@ export class TournamentService {
     if (res.received.length > 0) this.events.set(res.events);
     await this.syncSignatures(t);
   }
+
+  /**
+   * Envoie les scores et signatures des autres tournois de l'appareil (récents) qui sont liés à la base : des scores saisis
+   * hors ligne ne restent pas bloqués quand on rouvre l'appli sans rouvrir ce tournoi.
+   */
+  async syncBackground(): Promise<void> {
+    if (this.backgroundRunning) return;
+    this.backgroundRunning = true;
+    try {
+      const limit = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
+      for (const t of this.list()) {
+        if (!t.dbTournamentId || t.id === this.current()?.id || t.date < limit) continue;
+        const res = await this.remote.sync(t, await this.store.listEvents(t.id));
+        if (!res.events) continue;
+        for (const e of res.received) await this.store.addEvent(t.id, e);
+        const sigs = await this.store.listSignatures(t.id);
+        const sres = await this.remote.syncSignatures(t, sigs);
+        const sent = new Set(sres.pushed);
+        for (const sg of sigs.filter((x) => sent.has(x.id))) await this.store.saveSignature({ ...sg, synced: true });
+        for (const sg of sres.received) await this.store.saveSignature(sg);
+      }
+    } finally {
+      this.backgroundRunning = false;
+    }
+  }
+
+  private backgroundRunning = false;
 
   private async syncSignatures(t: StoredTournament): Promise<void> {
     const res = await this.remote.syncSignatures(t, this.signatures());

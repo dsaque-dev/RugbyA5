@@ -193,7 +193,7 @@ export class App implements OnInit {
   protected readonly localWeek = computed(() => upcomingTournaments(this.offCalendar(), this.today()));
 
   ngOnInit(): void {
-    void this.svc.refresh();
+    void this.svc.refresh().then(() => this.svc.syncBackground());
     void this.acc.loadPublicTournaments();
   }
 
