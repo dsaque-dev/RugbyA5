@@ -3,7 +3,8 @@ import { AccountService, registrationOpen, type TournamentRow } from './account.
 import { FORMATS } from './formats';
 import { fittingSize, proposeSelection } from './selection';
 import { frDate } from './season-calendar';
-import { fromLocalInput, searchMatches, toLocalInput, tournamentTitle, tournamentWhen } from './tournament-label';
+import { fromLocalInput, registrationWindow, searchMatches, toLocalInput, tournamentTitle, tournamentWhen } from './tournament-label';
+import { ConfirmService } from './confirm';
 
 /** Administrateur : tournois attribués, période d'inscription et publication. */
 @Component({
@@ -13,6 +14,14 @@ import { fromLocalInput, searchMatches, toLocalInput, tournamentTitle, tournamen
     @if (message()) { <p class="banner">{{ message() }}</p> }
     <label>Rechercher <input [value]="search()" (input)="search.set(val($event))" placeholder="D5, féria, club…" /></label>
     <p class="muted">{{ shown().length }} tournoi(s)</p>
+    <div class="batch">
+      <strong>Ouvrir les inscriptions en lot</strong>
+      <span class="muted">Coche des tournois (ou « À ouvrir » pour ceux qui ont un club et pas encore d'inscriptions). Ouverture tout de suite, clôture à 23 h 59, publication immédiate.</span>
+      <label class="inline">Clôture <input type="number" min="0" max="60" [value]="daysBefore()" (input)="daysBefore.set(+val($event))" style="width:4rem" /> jours avant le tournoi</label>
+      <button type="button" class="link" (click)="selectToOpen()">À ouvrir</button>
+      <button type="button" class="link" (click)="clearPick()">Tout décocher</button>
+      <button type="button" class="primary" [disabled]="picked().size === 0" (click)="openBatch()">Ouvrir les inscriptions ({{ picked().size }})</button>
+    </div>
     <table class="calendar clubs">
       <thead><tr><th>Tournoi</th><th>Inscriptions</th><th></th></tr></thead>
       <tbody>
@@ -32,7 +41,7 @@ import { fromLocalInput, searchMatches, toLocalInput, tournamentTitle, tournamen
             </tr>
           } @else {
             <tr>
-              <td>{{ title(t) }}<br /><span class="muted">{{ when(t) }}{{ t.clubs ? ' · ' + t.clubs.name : '' }}</span></td>
+              <td><label class="inline"><input type="checkbox" [checked]="picked().has(t.id)" (change)="pick(t.id, check($event))" [attr.aria-label]="'Choisir ' + title(t)" /> {{ title(t) }}</label><br /><span class="muted">{{ when(t) }}{{ t.clubs ? ' · ' + t.clubs.name : ' · club à désigner' }}</span></td>
               <td>{{ state(t) }}<br /><span class="muted">{{ count(t.id) }} inscrite(s)</span></td>
               <td class="actions">
                 <button type="button" class="link" (click)="edit(t)">Modifier</button>
@@ -88,6 +97,9 @@ import { fromLocalInput, searchMatches, toLocalInput, tournamentTitle, tournamen
 })
 export class TournamentsAdmin {
   private readonly acc = inject(AccountService);
+  private readonly dialog = inject(ConfirmService);
+  protected readonly picked = signal<ReadonlySet<string>>(new Set());
+  protected readonly daysBefore = signal(7);
   protected readonly title = tournamentTitle;
   protected readonly when = tournamentWhen;
   protected readonly search = signal('');
@@ -121,6 +133,44 @@ export class TournamentsAdmin {
     if (!t.registration_closes_at) return 'Publié, sans période d\'inscription';
     if (registrationOpen(t)) return `Ouvertes jusqu'au ${frDate(t.registration_closes_at.slice(0, 10))}`;
     return new Date(t.registration_closes_at) < new Date() ? 'Clôturées' : `Ouvrent le ${frDate((t.registration_opens_at ?? '').slice(0, 10))}`;
+  }
+
+  protected clearPick(): void {
+    this.picked.set(new Set());
+  }
+
+  protected pick(id: string, on: boolean): void {
+    const next = new Set(this.picked());
+    if (on) next.add(id);
+    else next.delete(id);
+    this.picked.set(next);
+  }
+
+  /** Coche les tournois affichés qui ont un club, pas d'inscriptions ouvertes ni de période encore à venir. */
+  protected selectToOpen(): void {
+    this.picked.set(new Set(this.shown().filter((t) => t.clubs && !t.registration_closes_at && t.date >= new Date().toISOString().slice(0, 10)).map((t) => t.id)));
+  }
+
+  protected async openBatch(): Promise<void> {
+    const chosen = this.acc.tournaments().filter((t) => this.picked().has(t.id));
+    const withClub = chosen.filter((t) => t.clubs);
+    const windows = withClub.map((t) => ({ t, w: registrationWindow(t.date, this.daysBefore()) })).filter((x) => x.w.closes);
+    const skipped = chosen.length - windows.length;
+    if (windows.length === 0) {
+      this.message.set(`Aucun tournoi à ouvrir : ${skipped} sans club ou déjà trop proches (la clôture serait passée).`);
+      return;
+    }
+    if (!(await this.dialog.ask(`Ouvrir les inscriptions de ${windows.length} tournoi(s), clôture ${this.daysBefore()} jour(s) avant à 23 h 59, et les publier ?${skipped ? ` ${skipped} ignoré(s) (sans club, ou clôture déjà passée).` : ''}`, 'Ouvrir'))) return;
+    let err: string | null = null;
+    // Une clôture par date : on regroupe les tournois qui partagent la même.
+    const groups = new Map<string, string[]>();
+    for (const { t, w } of windows) groups.set(w.closes!, [...(groups.get(w.closes!) ?? []), t.id]);
+    for (const [closes, ids] of groups) {
+      err = await this.acc.updateTournaments(ids, { registration_opens_at: windows[0]!.w.opens, registration_closes_at: closes, published: true });
+      if (err) break;
+    }
+    this.message.set(err ?? `Inscriptions ouvertes pour ${windows.length} tournoi(s)${skipped ? `, ${skipped} ignoré(s)` : ''}.`);
+    if (!err) this.picked.set(new Set());
   }
 
   protected toggleRegs(id: string): void {

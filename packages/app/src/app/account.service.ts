@@ -384,6 +384,15 @@ export class AccountService {
     return null;
   }
 
+  /** Administrateur : même période d'inscription et publication pour plusieurs tournois à la fois. */
+  async updateTournaments(ids: readonly string[], fields: { registration_opens_at: string | null; registration_closes_at: string | null; published: boolean }): Promise<string | null> {
+    if (ids.length === 0) return null;
+    const { error } = await this.client.from('tournaments').update(fields).in('id', [...ids]);
+    if (error) return error.message;
+    await this.refresh();
+    return null;
+  }
+
   /** Administrateur : période d'inscription et publication d'un tournoi. */
   async updateTournament(id: string, fields: { registration_opens_at: string | null; registration_closes_at: string | null; published: boolean }): Promise<string | null> {
     const { error } = await this.client.from('tournaments').update(fields).eq('id', id);
