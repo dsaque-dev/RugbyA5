@@ -26,6 +26,7 @@ Réalisé : moteur de règles, formats de la ligue en données, validateur de pr
 
 ## Avant la mise en service
 
+- [ ] **Mise en ligne sur Cloudflare** : suivre `docs/deploiement.md` (connecter le dépôt dans le tableau de bord Cloudflare, puis régler Site URL et Redirect URLs dans Supabase). Domaine facultatif, à brancher plus tard.
 - [ ] **SMTP personnalisé dans Supabase** (Authentication › Emails › Set up SMTP). Sans lui, seuls les membres de l'équipe Supabase reçoivent les e-mails de connexion, le débit est très limité et les modèles ne sont pas modifiables. Étapes : service d'envoi (Resend ou Brevo, avec un domaine à valider), saisir hôte, port, utilisateur et mot de passe dans Supabase (jamais dans le dépôt ni dans un chat), puis modifier les modèles « Magic link or OTP » et « Confirm signup » avec le lien et `{{ .Token }}` (code à 6 chiffres, déjà géré par l'appli). Voir `supabase/README.md`.
 - [ ] Bouton « Relier à la ligue » pour un tournoi local qui correspond à un tournoi du calendrier (garde scores et signatures) : proposé, à confirmer.
 
