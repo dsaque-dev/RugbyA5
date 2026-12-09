@@ -187,6 +187,8 @@ export class AccountService {
   readonly publicTournaments = signal<PublicTournamentRow[]>([]);
   /** Représentants de club : les siens, ou tous pour l'administrateur. */
   readonly members = signal<ClubMember[]>([]);
+  /** Raccourci depuis l'accueil : onglet de Mon compte à ouvrir, et feuille de match à déplier. Consommé à l'ouverture. */
+  readonly jump = signal<{ tab: 'inscriptions'; tournamentId?: string; teamId?: string } | null>(null);
   /** Clubs dont l'utilisateur est représentant. */
   readonly myClubs = computed(() => {
     const ids = new Set(this.members().filter((m) => m.user_id === this.userId()).map((m) => m.club_id));

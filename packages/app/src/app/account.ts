@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, OnInit, signal } from '@angular/core';
 import { ScorersTab } from './scorers-tab';
 import { SheetsOrganizer } from './sheets-organizer';
 import { AccountsAdmin } from './accounts-admin';
@@ -160,7 +160,7 @@ type Tab = 'equipes' | 'inscriptions' | 'feuilles' | 'marque' | 'candidatures' |
     </section>
   `,
 })
-export class Account {
+export class Account implements OnInit {
   protected readonly acc = inject(AccountService);
   private readonly dialog = inject(ConfirmService);
   protected readonly labels = TEAM_CATEGORIES;
@@ -168,6 +168,11 @@ export class Account {
   /** « account » : Mon compte (équipes, inscriptions, feuilles, candidatures) ; « admin » : espace Administration. */
   readonly scope = input<'account' | 'admin'>('account');
   protected readonly tab = linkedSignal<Tab>(() => (this.scope() === 'admin' ? 'attribution' : 'equipes'));
+
+  ngOnInit(): void {
+    const jump = this.acc.jump();
+    if (jump && this.scope() === 'account') this.tab.set(jump.tab);
+  }
   protected readonly code = signal('');
   protected readonly mine = computed(() => this.acc.teams().slice().sort((a, b) => a.club.name.localeCompare(b.club.name) || a.category.localeCompare(b.category) || a.name.localeCompare(b.name)));
   protected readonly filter = signal('');

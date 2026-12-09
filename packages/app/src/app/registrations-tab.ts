@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { ConfirmService } from './confirm';
 import { AccountService, registrationOpen, TEAM_CATEGORIES, type Team, type TournamentRow } from './account.service';
 import { SHEET_STATUS } from './match-sheet';
@@ -52,13 +52,13 @@ const STATUS: Record<string, string> = { registered: 'Inscrite', accepted: 'Acce
           <button type="button" class="link" (click)="toggleSheet(r.id)">Feuille de match · {{ sheetStatus(r.tournamentId, r.teamId) }}</button>
         }
       </div>
-      @if (openSheet() === r.id) { <app-sheet-editor [tournamentId]="r.tournamentId" [teamId]="r.teamId" [category]="r.category" /> }
+      @if (openSheet() === r.id) { <span [id]="'sheet-' + r.id"></span><app-sheet-editor [tournamentId]="r.tournamentId" [teamId]="r.teamId" [category]="r.category" /> }
     } @empty {
       <p class="muted">Aucune inscription.</p>
     }
   `,
 })
-export class RegistrationsTab {
+export class RegistrationsTab implements OnInit {
   private readonly acc = inject(AccountService);
   private readonly dialog = inject(ConfirmService);
   protected readonly message = signal('');
@@ -78,6 +78,17 @@ export class RegistrationsTab {
       })
       .sort((a, b) => a.date.localeCompare(b.date)),
   );
+
+  /** Arrivée depuis l'accueil : déplie la feuille demandée et y amène l'écran. */
+  ngOnInit(): void {
+    const jump = this.acc.jump();
+    this.acc.jump.set(null);
+    if (!jump?.tournamentId) return;
+    const reg = this.acc.registrations().find((r) => r.tournament_id === jump.tournamentId && r.team_id === jump.teamId);
+    if (!reg) return;
+    this.openSheet.set(reg.id);
+    setTimeout(() => document.getElementById(`sheet-${reg.id}`)?.scrollIntoView({ block: 'start' }), 0);
+  }
 
   protected toggleSheet(id: string): void {
     this.openSheet.update((o) => (o === id ? null : id));
