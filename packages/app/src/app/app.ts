@@ -10,13 +10,15 @@ import { tournamentTitle } from './tournament-label';
 import { AccountService, registrationOpen, TEAM_CATEGORIES, type PublicTournamentRow, type TournamentRow } from './account.service';
 import { CreateTournament } from './create-tournament';
 import { TournamentService } from './tournament.service';
+import { TournamentFile } from './tournament-file';
+import { tournamentPhase, PHASE_LABEL } from './tournament-phase';
 import { TournamentView } from './tournament-view';
 
 type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account' | 'admin';
 
 @Component({
   selector: 'app-root',
-  imports: [Account, ConfirmDialog, LiveScores, RankingPage, CreateTournament, TournamentView],
+  imports: [Account, ConfirmDialog, LiveScores, RankingPage, CreateTournament, TournamentFile, TournamentView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header>
@@ -101,6 +103,9 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account' | 'admi
           @if (svc.current() && (svc.readOnly() || acc.canRunTournaments())) {
             <app-tournament-view />
           } @else {
+            @if (fileId(); as id) {
+              <app-tournament-file [tournamentId]="id" (back)="fileId.set(null)" (prepare)="fileId.set(null); prepare($event)" (enter)="svc.openForEntry($event)" />
+            } @else {
             <section>
               @if (acc.canRunTournaments()) { <button type="button" class="primary" (click)="go('create')">Nouveau tournoi</button> }
               <h2>Tournois de la ligue</h2>
@@ -115,8 +120,9 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account' | 'admi
                   <button type="button" class="card" [disabled]="!r.local && !r.t.live" (click)="r.local ? svc.open(r.local.id) : openPublic(r.t.id)">
                     <strong>{{ publicTitle(r.t) }}</strong>
                     <span>{{ fr(r.t.date) }}, {{ r.t.half_day === 'morning' ? 'matin' : 'après-midi' }}{{ r.t.clubs ? ' · ' + r.t.clubs.name : ' · club à désigner' }}{{ r.t.venue ? ' · ' + r.t.venue : '' }}{{ r.teams ? ' · ' + r.teams + ' équipes' : '' }}</span>
-                    <span class="state">{{ r.local ? 'Programme sur cet appareil' : r.t.live ? 'Programme publié' : 'Programme à venir' }}</span>
+                    <span class="state">{{ phaseOf(r.t) }}{{ r.local ? ' · programme sur cet appareil' : '' }}</span>
                   </button>
+                  @if (acc.canPrepare(r.t.id)) { <button type="button" class="link" (click)="fileId.set(r.t.id)">Fiche du tournoi</button> }
                   @if (!r.t.live && !r.local && acc.canPrepare(r.t.id)) {
                     <button type="button" class="primary" (click)="prepare(r.t.id)">Préparer le programme</button>
                   }
@@ -143,6 +149,7 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account' | 'admi
                   @if (!acc.signedIn()) { <button type="button" class="link" (click)="go('account')">Connexion</button> }</p>
               }
             </section>
+            }
           }
         }
         @case ('create') {
@@ -186,6 +193,8 @@ export class App implements OnInit {
   protected readonly openRegistrations = computed(() => this.acc.tournaments().filter((t) => registrationOpen(t) && t.date >= this.today()).length);
   /** Tournoi attribué dont on prépare le programme (null : nouveau tournoi libre). */
   protected readonly prepareId = signal<string | null>(null);
+  /** Fiche de tournoi ouverte (organisateur ou administrateur). */
+  protected readonly fileId = signal<string | null>(null);
 
   /** Tournois du calendrier, avec la copie présente sur cet appareil et le nombre d'équipes du format. */
   protected readonly leagueRows = computed(() => {
@@ -210,6 +219,15 @@ export class App implements OnInit {
   ngOnInit(): void {
     void this.svc.refresh().then(() => this.svc.syncBackground());
     void this.acc.loadPublicTournaments();
+  }
+
+  /** État unique du tournoi : libellé affiché sur la carte. */
+  protected phaseOf(t: PublicTournamentRow): string {
+    const kept = this.acc.registrations().filter((r) => r.tournament_id === t.id && r.status === 'accepted').length;
+    return PHASE_LABEL[tournamentPhase(
+      { hasClub: !!t.clubs, registration_opens_at: t.registration_opens_at ?? null, registration_closes_at: t.registration_closes_at ?? null, keptTeams: kept, hasProgram: !!t.live, date: t.date, closedAt: t.closed_at ?? null },
+      this.today(),
+    )];
   }
 
   protected publicTitle(t: PublicTournamentRow): string {

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { AccountService, TEAM_CATEGORIES } from './account.service';
 import { sheetSignatureState } from './signature';
 import { SHEET_STATUS, sheetWarnings } from './match-sheet';
@@ -30,12 +30,15 @@ import { tournamentTitle, tournamentWhen } from './tournament-label';
 })
 export class SheetsOrganizer {
   private readonly acc = inject(AccountService);
+  /** Limite la liste à un seul tournoi (fiche tournoi). */
+  readonly tournamentId = input<string>();
   protected readonly open = signal<string | null>(null);
 
   protected readonly groups = computed(() => {
     const regs = this.acc.registrations().filter((r) => r.status === 'registered' || r.status === 'accepted');
     return this.acc
       .tournaments()
+      .filter((t) => !this.tournamentId() || t.id === this.tournamentId())
       .slice()
       .sort((a, b) => a.date.localeCompare(b.date))
       .flatMap((t) => {

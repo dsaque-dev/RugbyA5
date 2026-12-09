@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { AccountService } from './account.service';
 import { ConfirmService } from './confirm';
 import { tournamentTitle, tournamentWhen } from './tournament-label';
@@ -42,7 +42,9 @@ export class ScorersTab {
   protected readonly email = signal('');
   protected readonly list = signal<{ role_id: string; email: string }[]>([]);
   private readonly chosen = signal('');
-  protected readonly mine = computed(() => this.acc.tournaments().filter((t) => this.acc.canPrepare(t.id)));
+  /** Limite à un seul tournoi (fiche tournoi). */
+  readonly tournamentId = input<string>();
+  protected readonly mine = computed(() => this.acc.tournaments().filter((t) => this.acc.canPrepare(t.id) && (!this.tournamentId() || t.id === this.tournamentId())));
   protected readonly current = computed(() => this.chosen() || this.mine()[0]?.id || '');
   protected readonly venue = linkedSignal(() => this.mine().find((t) => t.id === this.current())?.venue ?? '');
   protected readonly title = tournamentTitle;

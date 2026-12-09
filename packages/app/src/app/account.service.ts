@@ -82,6 +82,9 @@ export interface PublicTournamentRow {
   half_day: 'morning' | 'afternoon';
   live: string | null;
   venue: string | null;
+  registration_opens_at?: string | null;
+  registration_closes_at?: string | null;
+  closed_at?: string | null;
   season_dates: { kind: string; round_number: number };
   clubs: { name: string } | null;
 }
@@ -256,7 +259,7 @@ export class AccountService {
   async loadPublicTournaments(): Promise<void> {
     const { data } = await this.client
       .from('tournaments')
-      .select('id, name, category, date, half_day, venue, live:setup->>formatKey, season_dates(kind, round_number), clubs(name)')
+      .select('id, name, category, date, half_day, venue, registration_opens_at, registration_closes_at, closed_at, live:setup->>formatKey, season_dates(kind, round_number), clubs(name)')
       .eq('published', true)
       .order('date');
     this.publicTournaments.set((data ?? []) as unknown as PublicTournamentRow[]);

@@ -149,3 +149,16 @@ svg.signature-view { width: 100%; max-width: 220px; height: auto; border-bottom:
 .roster { margin: 0.5rem 0 1rem; padding: 0.6rem 0.8rem; border: 1px solid var(--border, #ccd); border-radius: 8px; }
 .roster-list { list-style: none; margin: 0.4rem 0; padding: 0; display: grid; gap: 0.3rem; }
 .roster-list li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+
+/* Mode terrain : gros boutons pour la table de marque. */
+.fields { margin-bottom: 0.5rem; }
+.field-match { border: 1px solid var(--border, #ccd); border-radius: 10px; padding: 0.8rem; margin-bottom: 0.6rem; }
+.field-score { font-size: 1.3rem; text-align: center; }
+.field-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; margin: 0.6rem 0; }
+.field-side { display: grid; gap: 0.4rem; text-align: center; justify-items: center; }
+.field-count { font-size: 4rem; font-weight: 700; line-height: 1; }
+.field-big { min-height: 3.5rem; font-size: 1.2rem; width: 100%; }
+
+.phase { display: inline-block; padding: 0.1rem 0.6rem; border-radius: 999px; background: var(--accent-soft, #e6efff); font-weight: 600; margin-right: 0.5rem; }
+.checklist { list-style: none; padding: 0; display: grid; gap: 0.3rem; }
+.checklist li.done { color: var(--ok, #1b7a3a); }
