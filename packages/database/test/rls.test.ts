@@ -163,10 +163,11 @@ describe('organisateur et table de marque', () => {
     await as(MANAGER, 'insert into public.registrations (tournament_id, team_id) values ($1, $2)', [tournamentId, teamId]);
   });
 
-  it('l\'organisateur voit les inscriptions et les équipes inscrites, et change le statut ; l\'heure reste figée', async () => {
+  it('l\'organisateur voit les inscriptions et les équipes inscrites, sans changer le statut ; l\'administrateur le change ; l\'heure reste figée', async () => {
     expect(await as(ORGA, 'select * from public.registrations')).toHaveLength(1);
     expect(await as(ORGA, 'select * from public.teams')).toHaveLength(1);
-    expect(await as(ORGA, "update public.registrations set status = 'accepted' returning id")).toHaveLength(1);
+    await rejected(ORGA, "update public.registrations set status = 'accepted'");
+    expect(await as(ADMIN, "update public.registrations set status = 'accepted' returning id")).toHaveLength(1);
     await rejected(ORGA, "update public.registrations set registered_at = '2000-01-01'");
   });
 
@@ -549,9 +550,9 @@ describe("annulation d'une inscription retenue", () => {
     await db.query("insert into public.teams (club_id, name, category, manager_id) values ($1, 'Ours', 'OPEN_M', $2)", [clubId, MANAGER]);
     const team = (await db.query<{ id: string }>("select id from public.teams where name = 'Ours'")).rows[0]!.id;
     await as(MANAGER, 'insert into public.registrations (tournament_id, team_id) values ($1, $2)', [tournamentId, team]);
-    await db.query("update public.registrations set status = 'accepted' where team_id = $1", [team]);
+    await as(ADMIN, "update public.registrations set status = 'accepted' where team_id = $1", [team]);
     expect(await as(MANAGER, 'delete from public.registrations where team_id = $1 returning id', [team])).toHaveLength(0);
-    await db.query("update public.registrations set status = 'registered' where team_id = $1", [team]);
+    await as(ADMIN, "update public.registrations set status = 'registered' where team_id = $1", [team]);
     expect(await as(MANAGER, 'delete from public.registrations where team_id = $1 returning id', [team])).toHaveLength(1);
   });
 
@@ -609,6 +610,14 @@ describe('gestion des comptes', () => {
 
   it('la migration est relançable', async () => {
     const file = readFileSync(join(MIGRATIONS, '20261210090000_admin_accounts.sql'), 'utf8');
+    await db.exec(file);
+    await db.exec(file);
+  });
+});
+
+describe("statut des inscriptions réservé à l'administrateur", () => {
+  it('la migration est relançable', async () => {
+    const file = readFileSync(join(MIGRATIONS, '20261210120000_registration_status_admin.sql'), 'utf8');
     await db.exec(file);
     await db.exec(file);
   });

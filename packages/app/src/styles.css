@@ -130,6 +130,10 @@ svg.signature-view { width: 100%; max-width: 220px; height: auto; border-bottom:
   html, body { max-width: 100%; overflow-x: hidden; }
   table.calendar, .sheet-table { display: block; overflow-x: auto; max-width: 100%; }
   table.sheet-team { display: table; }
+  /* Les colonnes de la grille du programme ne s'élargissent pas au-delà de l'écran : le tableau défile dans son cadre. */
+  .sheet .two > *, .sheet .field { min-width: 0; max-width: 100%; }
+  .tabs { flex-wrap: wrap; }
+  img.banner { max-width: 100%; height: auto; }
   .sheet-players, .sheet-players tbody { display: block; }
   .sheet-players thead { display: none; }
   .sheet-players tr { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem .6rem; padding: .6rem; margin-bottom: .6rem; border: 1px solid #d5d9de; border-radius: 6px; background: #fff; }

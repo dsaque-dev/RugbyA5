@@ -13,7 +13,7 @@ import { searchMatches, tournamentTitle } from './tournament-label';
     <div class="invite">
       <label>Inviter par e-mail <input type="email" [value]="invite()" (input)="invite.set(val($event))" placeholder="prenom@club.fr" /></label>
       <button type="button" class="primary" [disabled]="!invite().includes('@')" (click)="sendInvite()">Envoyer le lien de connexion</button>
-      <span class="muted">Le compte existe dès la première connexion ; tu peux alors lui donner un rôle ici.</span>
+      <span class="muted">Le compte apparaît dans la liste dès l'envoi (« jamais connecté » jusqu'à sa première connexion) : tu peux déjà lui donner un rôle.</span>
     </div>
     <label>Rechercher <input [value]="search()" (input)="search.set(val($event))" placeholder="Nom, e-mail, club…" /></label>
     <p class="muted">{{ shown().length }} compte(s)</p>
@@ -34,8 +34,12 @@ import { searchMatches, tournamentTitle } from './tournament-label';
           </span>
           <span class="actions">
             <button type="button" class="link" (click)="startEdit(a)">Renommer</button>
-            <button type="button" class="link" (click)="toggleAdmin(a)">{{ isAdmin(a.id) ? 'Retirer admin' : 'Nommer admin' }}</button>
-            <button type="button" class="link danger" (click)="remove(a)">Supprimer le compte</button>
+            @if (a.id !== acc.userId()) {
+              <button type="button" class="link" (click)="toggleAdmin(a)">{{ isAdmin(a.id) ? 'Retirer admin' : 'Nommer admin' }}</button>
+              <button type="button" class="link danger" (click)="remove(a)">Supprimer le compte</button>
+            } @else {
+              <span class="muted">C'est ton compte.</span>
+            }
           </span>
           @if (clubFor() === a.id) {
             <select (change)="clubChoice.set(val($event))">

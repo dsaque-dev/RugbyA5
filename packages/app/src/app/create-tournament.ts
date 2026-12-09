@@ -222,7 +222,9 @@ export class CreateTournament {
   private noteFor(tournamentId: string | undefined, teamId: string, registered: boolean): string {
     if (registered) return ' · inscrite';
     const status = this.acc.registrations().find((r) => r.tournament_id === tournamentId && r.team_id === teamId)?.status;
-    return status === 'waiting' ? " · liste d'attente" : status === 'declined' ? ' · refusée' : ' · non inscrite';
+    if (status === 'waiting') return " · liste d'attente";
+    if (status === 'declined') return ' · refusée';
+    return status === 'registered' ? ' · inscrite, non retenue' : ' · non inscrite';
   }
   protected readonly chosenCount = computed(() => this.candidates().filter((c) => this.chosen().has(c.team.id)).length);
   protected readonly formatFits = computed(() => this.chosenCount() === this.format().teams);
