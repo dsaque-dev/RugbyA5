@@ -131,9 +131,9 @@ describe('responsable d\'équipe', () => {
   it('annule son inscription tant que les inscriptions sont ouvertes, plus après la clôture', async () => {
     await as(MANAGER, 'insert into public.registrations (tournament_id, team_id) values ($1, $2)', [tournamentId, teamId]);
     expect(await as(OTHER, 'delete from public.registrations where tournament_id = $1 returning id', [tournamentId])).toHaveLength(0);
-    await db.query("update public.tournaments set registration_closes_at = now() - interval '1 minute' where id = $1", [tournamentId]);
+    await as(ADMIN, "update public.tournaments set registration_closes_at = now() - interval '1 minute' where id = $1", [tournamentId]);
     expect(await as(MANAGER, 'delete from public.registrations where tournament_id = $1 returning id', [tournamentId])).toHaveLength(0);
-    await db.query("update public.tournaments set registration_closes_at = now() + interval '1 day' where id = $1", [tournamentId]);
+    await as(ADMIN, "update public.tournaments set registration_closes_at = now() + interval '1 day' where id = $1", [tournamentId]);
     expect(await as(MANAGER, 'delete from public.registrations where tournament_id = $1 returning id', [tournamentId])).toHaveLength(1);
   });
 
@@ -199,7 +199,7 @@ describe('organisateur et table de marque', () => {
   });
 
   it('l\'organisateur modifie son tournoi, pas celui des autres', async () => {
-    expect(await as(ORGA, "update public.tournaments set published = true where id = $1 returning id", [tournamentId])).toHaveLength(1);
+    expect(await as(ORGA, "update public.tournaments set venue = 'Stade' where id = $1 returning id", [tournamentId])).toHaveLength(1);
     expect(await as(ORGA, "update public.tournaments set name = 'x' where id = $1 returning id", [publicTournamentId])).toHaveLength(0);
     await rejected(ORGA, "insert into public.tournaments (season_date_id, category, name, date, half_day, format_key, max_teams) values ($1, 'OPEN_M', 'x', '2026-12-13', 'morning', 'open-4', 4)", [openDateId]);
   });
@@ -654,6 +654,31 @@ describe("clôture d'un tournoi et validation des résultats", () => {
 
   it('la migration est relançable', async () => {
     const file = readFileSync(join(MIGRATIONS, '20261210110000_tournament_closure.sql'), 'utf8');
+    await db.exec(file);
+    await db.exec(file);
+  });
+});
+
+describe("cadre du tournoi réservé à l'administrateur", () => {
+  it("l'organisateur change le programme, le lieu et les horaires, pas la date, la publication ni les inscriptions", async () => {
+    expect(await as(ORGA, "update public.tournaments set setup = '{}'::jsonb, venue = 'Stade', start_minutes = 600, half_minutes = 6 where id = $1 returning 1 as ok", [tournamentId])).toEqual([{ ok: 1 }]);
+    await rejected(ORGA, 'update public.tournaments set published = not published where id = $1', [tournamentId]);
+    await rejected(ORGA, "update public.tournaments set registration_closes_at = now() + interval '1 day', registration_opens_at = now() where id = $1", [tournamentId]);
+    await rejected(ORGA, "update public.tournaments set name = 'Autre' where id = $1", [tournamentId]);
+    await rejected(ORGA, 'update public.tournaments set max_teams = 4 where id = $1', [tournamentId]);
+  });
+
+  it("l'administrateur garde la main ; une écriture sans changement passe", async () => {
+    expect(await as(ADMIN, "update public.tournaments set published = true, name = 'Renommé' where id = $1 returning 1 as ok", [tournamentId])).toEqual([{ ok: 1 }]);
+    expect(await as(ORGA, 'update public.tournaments set published = true where id = $1 returning 1 as ok', [tournamentId])).toEqual([{ ok: 1 }]);
+  });
+
+  it('la clôture par l\'organisateur reste possible', async () => {
+    expect(await as(ORGA, 'select public.close_tournament($1) as r', [tournamentId])).toEqual([{ r: null }]);
+  });
+
+  it('la migration est relançable', async () => {
+    const file = readFileSync(join(MIGRATIONS, '20261210130000_tournament_admin_columns.sql'), 'utf8');
     await db.exec(file);
     await db.exec(file);
   });
