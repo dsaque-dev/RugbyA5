@@ -63,3 +63,18 @@ export function contentHash(value: unknown): string {
   }
   return h.toString(16).padStart(8, '0');
 }
+
+/** Signatures valides d'un match : chaque rôle est « valid » quand sa signature correspond au score actuel. */
+export type MatchSignatures = Partial<Record<'home' | 'away' | 'referee' | 'referee2', 'valid' | 'outdated'>>;
+
+/**
+ * Ce qu'il manque pour que le match soit signé : le capitaine de chaque équipe et au moins un des deux arbitres.
+ * Une signature caduque (score modifié depuis) ne compte pas.
+ */
+export function missingSignatures(s: MatchSignatures): ('home' | 'away' | 'referee')[] {
+  const missing: ('home' | 'away' | 'referee')[] = [];
+  if (s.home !== 'valid') missing.push('home');
+  if (s.away !== 'valid') missing.push('away');
+  if (s.referee !== 'valid' && s.referee2 !== 'valid') missing.push('referee');
+  return missing;
+}

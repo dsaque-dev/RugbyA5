@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cleanSheet } from './match-sheet';
-import { contentHash, isSignatureValid, sheetSignatureState, simplifyStrokes, strokesToPath } from './signature';
+import { contentHash, isSignatureValid, missingSignatures, sheetSignatureState, simplifyStrokes, strokesToPath } from './signature';
 
 describe('signature dessinée', () => {
   it('arrondit les points et retire les répétitions', () => {
@@ -48,5 +48,17 @@ describe("état de la signature d'une feuille", () => {
     const valid = { ...base, signature: sig(contentHash(cleanSheet(base))) };
     expect(sheetSignatureState(valid)).toBe('valid');
     expect(sheetSignatureState({ ...valid, players: [...base.players, { ...base.players[0]!, last_name: 'MARTIN' }] })).toBe('outdated');
+  });
+});
+
+describe('signatures du match', () => {
+  it("il faut les deux capitaines et au moins un arbitre", () => {
+    expect(missingSignatures({})).toEqual(['home', 'away', 'referee']);
+    expect(missingSignatures({ home: 'valid', away: 'valid', referee2: 'valid' })).toEqual([]);
+    expect(missingSignatures({ home: 'valid', away: 'valid', referee: 'valid' })).toEqual([]);
+    expect(missingSignatures({ home: 'valid', away: 'valid' })).toEqual(['referee']);
+  });
+  it("une signature caduque ne compte pas", () => {
+    expect(missingSignatures({ home: 'outdated', away: 'valid', referee: 'outdated', referee2: 'valid' })).toEqual(['home']);
   });
 });

@@ -97,6 +97,20 @@ export interface MatchSheet {
   verified_at: string | null;
 }
 
+export interface AccountRow {
+  id: string;
+  email: string;
+  display_name: string;
+  created_at: string;
+  last_sign_in_at: string | null;
+}
+
+export interface AccountRole {
+  user_id: string;
+  role: 'admin' | 'organizer' | 'scorer';
+  tournament_id: string | null;
+}
+
 export interface Registration {
   id: string;
   tournament_id: string;
@@ -503,6 +517,40 @@ export class AccountService {
   async removeScorer(roleId: string): Promise<string | null> {
     const { error } = await this.client.rpc('remove_scorer', { p_role: roleId });
     return error ? error.message : null;
+  }
+
+  /** Administrateur : tous les comptes (avec dernière connexion) et tous les rôles. */
+  async loadAccounts(): Promise<{ accounts: AccountRow[]; roles: AccountRole[]; error: string | null }> {
+    const accounts = await this.client.rpc('admin_accounts');
+    const roles = await this.client.from('user_roles').select('user_id, role, tournament_id');
+    return { accounts: (accounts.data ?? []) as AccountRow[], roles: (roles.data ?? []) as AccountRole[], error: accounts.error?.message ?? roles.error?.message ?? null };
+  }
+
+  async setAdmin(userId: string, admin: boolean): Promise<string | null> {
+    const { data, error } = await this.client.rpc('set_admin', { p_user: userId, p_admin: admin });
+    if (error) return error.message;
+    await this.refresh();
+    return (data as string | null) ?? null;
+  }
+
+  async deleteAccount(userId: string): Promise<string | null> {
+    const { data, error } = await this.client.rpc('delete_account', { p_user: userId });
+    if (error) return error.message;
+    await this.refresh();
+    return (data as string | null) ?? null;
+  }
+
+  async renameAccount(userId: string, displayName: string): Promise<string | null> {
+    const { error } = await this.client.from('profiles').update({ display_name: displayName.trim() }).eq('id', userId);
+    return error ? error.message : null;
+  }
+
+  /** Retire un rôle d'organisateur ou de table de marque. */
+  async removeTournamentRole(userId: string, role: 'organizer' | 'scorer', tournamentId: string): Promise<string | null> {
+    const { error } = await this.client.from('user_roles').delete().eq('user_id', userId).eq('role', role).eq('tournament_id', tournamentId);
+    if (error) return error.message;
+    await this.refresh();
+    return null;
   }
 
   /** Administrateur : rattache un compte (par e-mail) à un club comme représentant. */

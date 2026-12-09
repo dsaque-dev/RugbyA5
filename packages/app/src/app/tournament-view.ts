@@ -8,7 +8,7 @@ import { syncIndicator } from './sync-indicator';
 import { frDate } from './season-calendar';
 import { SignaturePad } from './signature-pad';
 import { SignatureView } from './signature-view';
-import type { Signature } from './signature';
+import { missingSignatures, type Signature } from './signature';
 import { ProgrammeSheet } from './programme-sheet';
 import { RegionalUpdate } from './regional-update';
 import { TournamentService } from './tournament.service';
@@ -92,7 +92,7 @@ export function lowerFirst(text: string): string {
                         <div class="sign-grid">
                           @for (r of signRoles; track r) {
                             <div class="sign-slot" role="button" tabindex="0" [attr.aria-label]="(svc.signatureOf(m.id, r) ? 'Refaire la signature : ' : 'Signer : ') + signLabel(m, r)" [class.active]="signing()?.matchId === m.id && signing()?.role === r" (click)="signing.set({ matchId: m.id, role: r })" (keydown.enter)="signing.set({ matchId: m.id, role: r })" [class.done]="m.signatures[r] === 'valid'" [class.stale]="m.signatures[r] === 'outdated'">
-                              <span class="sign-who">{{ signLabel(m, r) }}</span>
+                              <span class="sign-who">{{ signLabel(m, r) }}{{ r === 'referee2' ? ' (facultatif)' : '' }}</span>
                               @if (svc.signatureOf(m.id, r); as sg) {
                                 <app-signature-view [signature]="sg.signature" [label]="signLabel(m, r)" />
                                 @if (m.signatures[r] === 'valid') { <span class="sign-state ok">✓ signée</span> } @else { <span class="sign-state warn">Score modifié : à signer de nouveau</span> }
@@ -108,6 +108,7 @@ export function lowerFirst(text: string): string {
                         @if (signing()?.matchId === m.id) {
                           <app-signature-pad [label]="signLabel(m, signing()!.role)" (signed)="saveSignature(m.id, signing()!.role, $event)" (cancelled)="signing.set(null)" />
                         }
+                        @if (missing(m); as miss) { <p class="warn">Il manque : {{ miss }}.</p> } @else { <p class="sign-state ok">✓ Match signé</p> }
                         @if (signMessage()) { <p class="warn">{{ signMessage() }}</p> }
                       </div>
                     }
@@ -188,7 +189,15 @@ export class TournamentView {
   /** « Signé : capitaine A, arbitre » : visible de tous (repère du journal, sans le tracé). */
   protected signedSummary(m: MatchState): string {
     const done = this.signRoles.filter((r) => m.signatures[r] === 'valid').map((r) => lowerFirst(this.signLabel(m, r)));
-    return done.length > 0 ? `Match signé : ${done.join(', ')}.` : '';
+    if (done.length === 0) return '';
+    return missingSignatures(m.signatures).length === 0 ? `Match signé : ${done.join(', ')}.` : `Signatures en cours : ${done.join(', ')}.`;
+  }
+
+  /** Ce qui manque pour que le match soit signé (vide : signé). Deux arbitres au choix, un seul suffit. */
+  protected missing(m: MatchState): string {
+    return missingSignatures(m.signatures)
+      .map((r) => (r === 'referee' ? 'un arbitre' : `capitaine ${this.svc.teamName()(r === 'home' ? m.homeId : m.awayId)}`))
+      .join(', ');
   }
 
   protected async enter(dbId: string): Promise<void> {
