@@ -108,6 +108,18 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account' | 'admi
             } @else {
             <section>
               @if (acc.canRunTournaments()) { <button type="button" class="primary" (click)="go('create')">Nouveau tournoi</button> }
+              @if (myTournaments().length > 0) {
+                <h2>Mes tournois à organiser</h2>
+                @for (t of myTournaments(); track t.id) {
+                  <div class="row">
+                    <button type="button" class="card" (click)="fileId.set(t.id)">
+                      <strong>{{ titleOf(t) }}</strong>
+                      <span>{{ fr(t.date) }}, {{ t.half_day === 'morning' ? 'matin' : 'après-midi' }}{{ t.clubs ? ' · ' + t.clubs.name : '' }}{{ t.venue ? ' · ' + t.venue : '' }}</span>
+                      <span class="state">{{ phaseOfRow(t) }}</span>
+                    </button>
+                  </div>
+                }
+              }
               <h2>Tournois de la ligue</h2>
               <div class="filters">
                 <button type="button" [class.active]="!catFilter()" (click)="catFilter.set('')">Toutes</button>
@@ -219,6 +231,20 @@ export class App implements OnInit {
   ngOnInit(): void {
     void this.svc.refresh().then(() => this.svc.syncBackground());
     void this.acc.loadPublicTournaments();
+  }
+
+  /** Tournois dont l'utilisateur est l'organisateur désigné (même non publiés) : accès à leur fiche, sans passer par la liste publique. */
+  protected readonly myTournaments = computed(() =>
+    this.acc
+      .tournaments()
+      .filter((t) => this.acc.roles().some((r) => r.role === 'organizer' && r.tournament_id === t.id) && !t.results_validated_at)
+      .sort((a, b) => a.date.localeCompare(b.date)),
+  );
+
+  protected phaseOfRow(t: TournamentRow): string {
+    const kept = this.acc.registrations().filter((r) => r.tournament_id === t.id && r.status === 'accepted').length;
+    const live = !!this.acc.publicTournaments().find((p) => p.id === t.id)?.live;
+    return PHASE_LABEL[tournamentPhase({ hasClub: !!t.clubs, registration_opens_at: t.registration_opens_at, registration_closes_at: t.registration_closes_at, keptTeams: kept, hasProgram: live, date: t.date, closedAt: t.closed_at }, this.today())];
   }
 
   /** État unique du tournoi : libellé affiché sur la carte. */

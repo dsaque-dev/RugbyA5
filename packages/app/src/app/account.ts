@@ -1,6 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, OnInit, signal } from '@angular/core';
-import { ScorersTab } from './scorers-tab';
-import { SheetsOrganizer } from './sheets-organizer';
 import { AccountsAdmin } from './accounts-admin';
 import { HostingAdmin } from './hosting-admin';
 import { HostingOffers } from './hosting-offers';
@@ -11,11 +9,11 @@ import { SeasonForm } from './season-form';
 import { ConfirmService } from './confirm';
 import { AccountService, TEAM_CATEGORIES, type Club } from './account.service';
 
-type Tab = 'equipes' | 'inscriptions' | 'feuilles' | 'marque' | 'candidatures' | 'attribution' | 'tournois' | 'toutes' | 'clubs' | 'saisons' | 'comptes';
+type Tab = 'equipes' | 'inscriptions' | 'candidatures' | 'attribution' | 'tournois' | 'toutes' | 'clubs' | 'saisons' | 'comptes';
 
 @Component({
   selector: 'app-account',
-  imports: [AccountsAdmin, ScorersTab, SheetsOrganizer, HostingAdmin, HostingOffers, RegistrationsTab, SeasonForm, TeamsList, TournamentsAdmin],
+  imports: [AccountsAdmin, HostingAdmin, HostingOffers, RegistrationsTab, SeasonForm, TeamsList, TournamentsAdmin],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section>
@@ -42,10 +40,6 @@ type Tab = 'equipes' | 'inscriptions' | 'feuilles' | 'marque' | 'candidatures' |
           @if (scope() === 'account') {
             <button type="button" [class.active]="tab() === 'equipes'" (click)="go('equipes')">Mes équipes</button>
             <button type="button" [class.active]="tab() === 'inscriptions'" (click)="go('inscriptions')">Inscriptions</button>
-            @if (acc.organizes()) {
-              <button type="button" [class.active]="tab() === 'feuilles'" (click)="go('feuilles')">Feuilles de match</button>
-              <button type="button" [class.active]="tab() === 'marque'" (click)="go('marque')">Organisation</button>
-            }
             @if (acc.myClubs().length > 0) {
               <button type="button" [class.active]="tab() === 'candidatures'" (click)="go('candidatures')">Candidatures</button>
             }
@@ -93,10 +87,6 @@ type Tab = 'equipes' | 'inscriptions' | 'feuilles' | 'marque' | 'candidatures' |
           <app-teams-list [teams]="mineShown()" (changed)="message.set('')" />
         } @else if (tab() === 'inscriptions') {
           <app-registrations-tab />
-        } @else if (tab() === 'feuilles' && acc.organizes()) {
-          <app-sheets-organizer />
-        } @else if (tab() === 'marque' && acc.organizes()) {
-          <app-scorers-tab />
         } @else if (tab() === 'candidatures') {
           <app-hosting-offers />
         } @else if (tab() === 'attribution' && acc.isAdmin()) {
