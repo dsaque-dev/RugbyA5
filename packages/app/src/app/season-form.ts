@@ -1,9 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { AccountService } from './account.service';
+import { SeasonAgenda } from './season-agenda';
+import type { AgendaState } from './season-agenda-data';
 import { buildSeasonDates, dateLabel, frDate, frWeekend, nextSeasonDraft } from './season-calendar';
 
 @Component({
   selector: 'app-season-form',
+  imports: [SeasonAgenda],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @for (s of acc.seasons(); track s.id) {
@@ -41,6 +44,10 @@ import { buildSeasonDates, dateLabel, frDate, frWeekend, nextSeasonDraft } from 
       <label>Dates de féria <input type="number" min="0" [value]="feriaCount()" (input)="feriaCount.set(count($event))" /></label>
     </div>
 
+    <h5>Calendrier</h5>
+    <app-season-agenda [starts]="starts()" [ends]="ends()" [opens]="opens()" [ferias]="ferias()" [final]="final()" (changed)="applyAgenda($event)" />
+    <details>
+    <summary>Saisie date par date</summary>
     <p class="muted">Un samedi par date : le week-end réservé. La demi-journée est choisie plus tard, à l'attribution au club.</p>
     <div class="grid2">
       @for (i of openIndexes(); track i) {
@@ -51,6 +58,7 @@ import { buildSeasonDates, dateLabel, frDate, frWeekend, nextSeasonDraft } from 
       }
       <label>Finale régionale <input type="date" [value]="final()" (input)="final.set(val($event))" /></label>
     </div>
+    </details>
 
     @for (e of check().errors; track e) { <p class="danger">{{ e }}</p> }
     @if (message()) { <p class="danger">{{ message() }}</p> }
@@ -104,6 +112,15 @@ export class SeasonForm {
     const next = [...list()];
     next[i] = value;
     list.set(next);
+  }
+
+  /** Les clics du calendrier remplacent les dates saisies : les nombres de dates suivent. */
+  protected applyAgenda(a: AgendaState): void {
+    this.opens.set(a.opens);
+    this.ferias.set(a.ferias);
+    this.final.set(a.final);
+    this.openCount.set(a.opens.length);
+    this.feriaCount.set(a.ferias.length);
   }
 
   /** Remplit le formulaire avec la saison suivante : mêmes week-ends décalés d'un an, à ajuster. */
