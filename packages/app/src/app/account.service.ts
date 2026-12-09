@@ -46,6 +46,8 @@ export interface TournamentRow {
   registration_opens_at: string | null;
   registration_closes_at: string | null;
   published: boolean;
+  closed_at: string | null;
+  results_validated_at: string | null;
   season_dates: { kind: string; round_number: number };
   clubs: { name: string } | null;
 }
@@ -270,7 +272,7 @@ export class AccountService {
     this.seasons.set((seasons.data ?? []) as Season[]);
     const tournaments = await this.client
       .from('tournaments')
-      .select('id, season_date_id, name, category, date, half_day, venue, max_teams, registration_opens_at, registration_closes_at, published, season_dates(kind, round_number), clubs(name)')
+      .select('id, season_date_id, name, category, date, half_day, venue, max_teams, registration_opens_at, registration_closes_at, published, closed_at, results_validated_at, season_dates(kind, round_number), clubs(name)')
       .order('date');
     this.tournaments.set((tournaments.data ?? []) as unknown as TournamentRow[]);
     const registrations = await this.client.from('registrations').select('id, tournament_id, team_id, category, status, registered_at');
@@ -384,6 +386,27 @@ export class AccountService {
     if (error) return error.message;
     await this.refresh();
     return null;
+  }
+
+  /** Organisateur ou administrateur : clôture le tournoi ; les résultats attendent la validation de l'administrateur. */
+  async closeTournament(id: string): Promise<string | null> {
+    return this.tournamentAction('close_tournament', id);
+  }
+
+  async reopenTournament(id: string): Promise<string | null> {
+    return this.tournamentAction('reopen_tournament', id);
+  }
+
+  /** Administrateur : valide les résultats d'un tournoi clôturé. */
+  async validateResults(id: string): Promise<string | null> {
+    return this.tournamentAction('validate_results', id);
+  }
+
+  private async tournamentAction(fn: string, id: string): Promise<string | null> {
+    const { data, error } = await this.client.rpc(fn, { p_tournament: id });
+    if (error) return error.message;
+    await this.refresh();
+    return (data as string | null) ?? null;
   }
 
   /** Administrateur : même période d'inscription et publication pour plusieurs tournois à la fois. */

@@ -59,7 +59,10 @@ export class RegionalUpdate {
     const o = this.outcome();
     if (!o) return;
     const err = await this.acc.publishOpenResult(o);
-    this.done.set(!err);
-    this.message.set(err ?? 'Classement régional mis à jour.');
+    const dbId = this.svc.current()?.dbTournamentId;
+    // L'envoi au classement vaut validation des résultats par l'administrateur.
+    const validation = !err && dbId ? await this.acc.validateResults(dbId) : null;
+    this.done.set(!err && !validation);
+    this.message.set(err ?? validation ?? 'Classement régional mis à jour, résultats validés.');
   }
 }
