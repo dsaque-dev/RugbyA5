@@ -101,7 +101,7 @@ import { frDate } from './season-calendar';
         }
       </div>
       @if (signing()) {
-        <div class="no-print"><app-signature-pad label="Signature du responsable de l'équipe" (signed)="sign($event)" (cancelled)="signing.set(false)" /></div>
+        <div class="no-print"><app-signature-pad label="Signature du responsable de l'équipe" (signed)="sign($event)" (cancelled)="cancelSigning()" /></div>
       }
 
       <p class="muted sheet-notes">
@@ -117,8 +117,13 @@ import { frDate } from './season-calendar';
       @if (!locked()) {
         <button type="button" (click)="save('keep')">Enregistrer</button>
         @if (!canVerify() && sheet()?.status !== 'submitted') {
-          <button type="button" class="primary" [disabled]="signatureState() !== 'valid'" (click)="save('submitted')">Envoyer au club organisateur</button>
-          @if (signatureState() !== 'valid') { <span class="muted">Signe la feuille (à jour) avant de l'envoyer.</span> }
+          @if (signatureState() === 'valid') {
+            <button type="button" class="primary" (click)="save('submitted')">Envoyer au club organisateur</button>
+          } @else if (canSign()) {
+            <button type="button" class="primary" (click)="signAndSend()">Signer et envoyer au club organisateur</button>
+          } @else {
+            <span class="muted">Seul le responsable de l'équipe signe et envoie la feuille.</span>
+          }
         }
       }
       @if (canVerify() && sheet(); as s) {
@@ -167,6 +172,8 @@ export class SheetEditor {
     return { players: s.players.length > 0 ? s.players.map((p) => ({ ...p })) : [emptyPlayer()], referees, coach: { ...emptyCoach(), ...s.coach } };
   });
   protected readonly signing = signal(false);
+  /** Signature demandée par « Signer et envoyer » : la feuille part dès que la signature est validée. */
+  private readonly sendAfterSign = signal(false);
   protected readonly signed = computed<SheetSignature | null>(() => this.sheet()?.signature ?? null);
   /** Le responsable signe sa feuille tant qu'elle n'est pas vérifiée ; l'organisateur ne signe pas à sa place. */
   protected readonly canSign = computed(() => !this.canVerify() && !this.locked());
@@ -220,9 +227,23 @@ export class SheetEditor {
   /** Enregistre la feuille telle qu'elle est affichée, avec la signature. */
   protected async sign(sig: Signature): Promise<void> {
     const signature: SheetSignature = { ...sig, signed_at: new Date().toISOString(), content_hash: contentHash(cleanSheet(this.data())) };
-    const err = await this.acc.saveSheet(this.tournamentId(), this.teamId(), this.data(), this.sheet()?.status ?? 'draft', signature);
-    this.message.set(err ?? 'Feuille signée.');
-    if (!err) this.signing.set(false);
+    const send = this.sendAfterSign();
+    const err = await this.acc.saveSheet(this.tournamentId(), this.teamId(), this.data(), send ? 'submitted' : (this.sheet()?.status ?? 'draft'), signature);
+    this.message.set(err ?? (send ? 'Feuille signée et envoyée au club organisateur.' : 'Feuille signée.'));
+    if (!err) {
+      this.signing.set(false);
+      this.sendAfterSign.set(false);
+    }
+  }
+
+  protected signAndSend(): void {
+    this.sendAfterSign.set(true);
+    this.signing.set(true);
+  }
+
+  protected cancelSigning(): void {
+    this.signing.set(false);
+    this.sendAfterSign.set(false);
   }
 
   protected print(): void {
