@@ -73,7 +73,7 @@ interface TeamRow {
         @for (c of candidates(); track c.team.id) {
           <label class="inline">
             <input type="checkbox" [checked]="chosen().has(c.team.id)" (change)="toggle(c.team.id)" />
-            {{ c.team.name }} <span class="muted">({{ c.team.club.name }}{{ c.registered ? ' · inscrite' : ' · non inscrite' }})</span>
+            {{ c.team.name }} <span class="muted">({{ c.team.club.name }}{{ c.note }})</span>
           </label>
         }
         @if (chosenCount() > 0 && !formatFits()) {
@@ -89,7 +89,7 @@ interface TeamRow {
               <option value="" [selected]="!t.teamId">Choisir une équipe…</option>
               @for (c of candidates(); track c.team.id) {
                 <option [value]="c.team.id" [selected]="c.team.id === t.teamId" [disabled]="usedElsewhere(c.team.id, $index)">
-                  {{ c.team.name }} ({{ c.team.club.name }}){{ c.registered ? ' · inscrite' : '' }}
+                  {{ c.team.name }} ({{ c.team.club.name }}){{ c.registered ? ' · inscrite' : c.note === ' · non inscrite' ? '' : c.note }}
                 </option>
               }
             </select>
@@ -215,9 +215,15 @@ export class CreateTournament {
     const registeredIds = new Set(regs.map((r) => r.team_id));
     const teams = this.acc.teams().filter((team) => registeredIds.has(team.id) || (!feria && team.category === this.category()));
     return teams
-      .map((team) => ({ team, registered: registeredIds.has(team.id), category: regs.find((r) => r.team_id === team.id)?.category ?? team.category }))
+      .map((team) => ({ team, registered: registeredIds.has(team.id), note: this.noteFor(t?.id, team.id, registeredIds.has(team.id)), category: regs.find((r) => r.team_id === team.id)?.category ?? team.category }))
       .sort((a, b) => Number(b.registered) - Number(a.registered) || a.team.name.localeCompare(b.team.name));
   });
+  /** Mention après le nom de l'équipe : inscrite, en liste d'attente, refusée ou non inscrite. */
+  private noteFor(tournamentId: string | undefined, teamId: string, registered: boolean): string {
+    if (registered) return ' · inscrite';
+    const status = this.acc.registrations().find((r) => r.tournament_id === tournamentId && r.team_id === teamId)?.status;
+    return status === 'waiting' ? " · liste d'attente" : status === 'declined' ? ' · refusée' : ' · non inscrite';
+  }
   protected readonly chosenCount = computed(() => this.candidates().filter((c) => this.chosen().has(c.team.id)).length);
   protected readonly formatFits = computed(() => this.chosenCount() === this.format().teams);
   private readonly picked = computed(() => this.calendar().find((d) => d.id === this.dateId()));

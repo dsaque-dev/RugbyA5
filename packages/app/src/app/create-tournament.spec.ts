@@ -217,6 +217,22 @@ describe('équipes retenues par l\'administrateur', () => {
   });
 });
 
+describe("mention des équipes dans « Préparer le programme »", () => {
+  it("distingue la liste d'attente et les refusées des équipes non inscrites", () => {
+    const saved = registrations.map((r) => r.status);
+    registrations[1]!.status = 'waiting';
+    try {
+      const c = setup();
+      c['setCalendarDate']([...c['calendar']()].find((d: { label: string }) => d.label === 'D5').id);
+      c['setCategory']('OPEN_M');
+      const notes = Object.fromEntries((c['candidates']() as { team: { name: string }; note: string }[]).map((x) => [x.team.name, x.note]));
+      expect(notes).toEqual({ Bears: ' · inscrite', Cubs: " · liste d'attente", Grizzlies: ' · refusée' });
+    } finally {
+      registrations.forEach((r, i) => (r.status = saved[i]!));
+    }
+  });
+});
+
 describe('heure de fin du tournoi', () => {
   it("ajoute la durée disponible à l'heure du premier match", () => {
     const c = setup() as unknown as Record<string, any>;
