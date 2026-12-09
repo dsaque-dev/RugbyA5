@@ -2,6 +2,8 @@
   "name": "@rugby-a5/database",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
+  "author": "David Saque",
   "type": "module",
   "scripts": {
     "test": "vitest run",

@@ -2,6 +2,8 @@
   "name": "@rugby-a5/tournament",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
+  "author": "David Saque",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

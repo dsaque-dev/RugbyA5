@@ -10,6 +10,8 @@
     "typecheck": "tsc -p tsconfig.app.json --noEmit"
   },
   "private": true,
+  "license": "MIT",
+  "author": "David Saque",
   "dependencies": {
     "@angular/common": "^22.3.0",
     "@angular/compiler": "^22.3.0",

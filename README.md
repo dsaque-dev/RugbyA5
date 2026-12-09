@@ -38,3 +38,17 @@ cd packages/app && npx ng serve
 ```
 
 Le mode hors ligne (service worker) n'est actif que dans le build de production (`ng build`).
+
+
+## Licence et crédit
+
+Le code de ce dépôt est publié sous licence [MIT](LICENSE) : tu peux l'utiliser, le modifier et le redistribuer,
+à condition de conserver la mention « Copyright (c) 2026 David Saque » et le texte de la licence.
+
+La licence ne couvre pas :
+
+- le logo et la bannière de la ligue (`packages/app/public/logo-5.png`), qui appartiennent à leurs titulaires ;
+- les noms des clubs et équipes, les classements officiels et les calendriers de la ligue
+  (`supabase/seed/`, `fixtures/`), repris comme données de référence.
+
+Pour réutiliser l'application, remplace ces éléments par les tiens ou obtiens l'accord de leurs titulaires.

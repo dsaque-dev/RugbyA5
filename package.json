@@ -1,6 +1,8 @@
 {
   "name": "rugby-a5",
   "private": true,
+  "license": "MIT",
+  "author": "David Saque",
   "workspaces": ["packages/rules", "packages/tournament", "packages/app", "packages/database"],
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present",
