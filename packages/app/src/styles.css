@@ -124,3 +124,20 @@ svg.signature-view { width: 100%; max-width: 220px; height: auto; border-bottom:
 .sign-state.ok { color: #1e7e4f; font-weight: 600; }
 .sheet-signature { margin: .8rem 0; }
 .signatures { margin: .5rem 0; }
+
+/* Téléphone : les tableaux défilent dans leur cadre au lieu d'élargir la page ; la feuille de match devient une carte par joueur. */
+@media screen and (max-width: 640px) {
+  html, body { max-width: 100%; overflow-x: hidden; }
+  table.calendar, .sheet-table { display: block; overflow-x: auto; max-width: 100%; }
+  table.sheet-team { display: table; }
+  .sheet-players, .sheet-players tbody { display: block; }
+  .sheet-players thead { display: none; }
+  .sheet-players tr { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem .6rem; padding: .6rem; margin-bottom: .6rem; border: 1px solid #d5d9de; border-radius: 6px; background: #fff; }
+  .sheet-players td { display: block; border: 0; padding: 0; min-width: 0; }
+  .sheet-players td[data-label]::before { content: attr(data-label); display: block; font-size: .75rem; color: #6b7280; }
+  .sheet-players td[data-wide], .sheet-players td.n, .sheet-players td.actions { grid-column: 1 / -1; }
+  .sheet-players td.n { font-weight: 600; color: #002348; }
+  .sheet-players td.n::before { content: 'N° '; display: inline; }
+  .sheet-players td.actions { text-align: right; }
+  .sheet-players input:not([type='checkbox']):not([type='radio']), .sheet-players select { width: 100%; box-sizing: border-box; }
+}
