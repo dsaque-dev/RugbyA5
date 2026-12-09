@@ -189,6 +189,7 @@ export class TournamentView {
 
   /** « Signé : capitaine A, arbitre » : visible de tous (repère du journal, sans le tracé). */
   protected signedSummary(m: MatchState): string {
+    if (m.forfeit) return 'Forfait : aucune signature requise.';
     const done = this.signRoles.filter((r) => m.signatures[r] === 'valid').map((r) => lowerFirst(this.signLabel(m, r)));
     if (done.length === 0) return '';
     return missingSignatures(m.signatures).length === 0 ? `Match signé : ${done.join(', ')}.` : `Signatures en cours : ${done.join(', ')}.`;
