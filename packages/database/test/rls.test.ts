@@ -683,3 +683,40 @@ describe("cadre du tournoi réservé à l'administrateur", () => {
     await db.exec(file);
   });
 });
+
+describe("effectif d'une équipe", () => {
+  const add = "insert into public.team_roster (team_id, kind, last_name, first_name, licence) values ($1, 'player', 'Durand', 'Léa', '2001052123456')";
+
+  it("le responsable gère l'effectif de son équipe, pas celui des autres", async () => {
+    await as(MANAGER, add, [teamId]);
+    expect(await as(MANAGER, 'select 1 from public.team_roster where team_id = $1', [teamId])).toHaveLength(1);
+    expect(await as(OTHER, 'select 1 from public.team_roster where team_id = $1', [teamId])).toHaveLength(0);
+    await rejected(OTHER, add, [teamId]);
+    expect(await as(OTHER, 'delete from public.team_roster where team_id = $1 returning id', [teamId])).toHaveLength(0);
+    expect(await as(MANAGER, 'delete from public.team_roster where team_id = $1 returning id', [teamId])).toHaveLength(1);
+  });
+
+  it("l'organisateur d'un tournoi où l'équipe est inscrite lit l'effectif, sans le modifier", async () => {
+    await as(MANAGER, add, [teamId]);
+    expect(await as(ORGA, 'select 1 from public.team_roster where team_id = $1', [teamId])).toHaveLength(0);
+    await as(MANAGER, 'insert into public.registrations (tournament_id, team_id) values ($1, $2)', [tournamentId, teamId]);
+    expect(await as(ORGA, 'select 1 from public.team_roster where team_id = $1', [teamId])).toHaveLength(1);
+    await rejected(ORGA, add.replace('Léa', 'Eva').replace('2001052123456', ''), [teamId]);
+  });
+
+  it('refuse une personne en double et une ligne vide', async () => {
+    await as(MANAGER, add, [teamId]);
+    await rejected(MANAGER, add, [teamId]);
+    await rejected(MANAGER, "insert into public.team_roster (team_id, kind) values ($1, 'player')", [teamId]);
+    const pass = "insert into public.team_roster (team_id, kind, last_name, first_name, licence) values ($1, 'player', $2, 'X', 'PASS RUGBY1')";
+    await as(MANAGER, pass, [teamId, 'Un']);
+    await as(MANAGER, pass, [teamId, 'Deux']);
+    await rejected(MANAGER, pass, [teamId, 'Un']);
+  });
+
+  it('la migration est relançable', async () => {
+    const file = readFileSync(join(MIGRATIONS, '20261210140000_team_roster.sql'), 'utf8');
+    await db.exec(file);
+    await db.exec(file);
+  });
+});

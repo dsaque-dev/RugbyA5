@@ -4,6 +4,7 @@ import {
   cleanSheet, emptyCoach, emptyPlayer, emptyReferee, emptySheet, MAX_PLAYERS, REFEREES, SHEET_STATUS, sexFromLicence, sheetWarnings,
   type SheetCoach, type SheetData, type SheetPlayer, type SheetReferee,
 } from './match-sheet';
+import { isOnSheet, newRosterEntries, pickReferee, togglePlayer, type RosterEntry } from './roster';
 import { SignaturePad } from './signature-pad';
 import { SignatureView } from './signature-view';
 import { contentHash, type Signature, type SheetSignature } from './signature';
@@ -32,6 +33,29 @@ import { frDate } from './season-calendar';
       </table>
 
       <h4>Joueurs et joueuses <small class="muted">({{ max }} joueurs maximum, capitaine compris · 2 mineurs maximum)</small></h4>
+      @if (!locked() && !canVerify()) {
+        <div class="roster no-print">
+          @if (players().length > 0) {
+            <strong>Effectif de l'équipe</strong> <span class="muted">Coche les joueurs présents ce jour-là.</span>
+            <ul class="roster-list">
+              @for (e of players(); track e.id) {
+                <li>
+                  <label>
+                    <input type="checkbox" [checked]="onSheet(e)" (change)="tick(e)" />
+                    {{ e.first_name }} {{ e.last_name }} <span class="muted">{{ e.licence }}</span>
+                  </label>
+                  <button type="button" class="link danger" (click)="forget(e)">Retirer de l'effectif</button>
+                </li>
+              }
+            </ul>
+          } @else {
+            <span class="muted">L'effectif de l'équipe est vide : saisis les joueurs ci-dessous puis garde-les dans l'effectif pour ne plus les ressaisir.</span>
+          }
+          @if (newPeople() > 0) {
+            <button type="button" (click)="remember()">Garder dans l'effectif ({{ newPeople() }} nouvelle(s) personne(s) de cette feuille)</button>
+          }
+        </div>
+      }
       <table class="calendar clubs sheet-players">
         <thead><tr><th>#</th><th>Nom</th><th>Prénom</th><th>Licence ou PASS RUGBY1</th><th>Mineur(e)</th><th>Cap.</th><th class="no-print"></th></tr></thead>
         <tbody>
@@ -53,6 +77,13 @@ import { frDate } from './season-calendar';
       <p class="muted">{{ count() }} joueur(s)</p>
 
       <h4>Arbitres <small class="muted">(2 arbitres obligatoires)</small></h4>
+      @if (!locked() && !canVerify() && referees().length > 0) {
+        <p class="no-print"><label>Choisir dans l'effectif
+          <select (change)="chooseReferee($event)" aria-label="Choisir un arbitre dans l'effectif">
+            <option value="">—</option>
+            @for (e of referees(); track e.id) { <option [value]="e.id">{{ e.first_name }} {{ e.last_name }}</option> }
+          </select></label></p>
+      }
       <table class="calendar clubs sheet-players">
         <thead><tr><th>#</th><th>Nom</th><th>Prénom</th><th>Licence ou PASS RUGBY1</th><th>Formé(e)</th></tr></thead>
         <tbody>
@@ -69,6 +100,13 @@ import { frDate } from './season-calendar';
       </table>
 
       <h4>Entraîneur <small class="muted">(présent avec l'équipe le jour du tournoi)</small></h4>
+      @if (!locked() && !canVerify() && coaches().length > 0) {
+        <p class="no-print"><label>Choisir dans l'effectif
+          <select (change)="chooseCoach($event)" aria-label="Choisir l'entraîneur dans l'effectif">
+            <option value="">—</option>
+            @for (e of coaches(); track e.id) { <option [value]="e.id">{{ e.first_name }} {{ e.last_name }}</option> }
+          </select></label></p>
+      }
       <table class="calendar clubs sheet-players">
         <thead><tr><th>Nom</th><th>Prénom</th><th>Licence ou PASS RUGBY1</th><th>Diplômé(e)</th></tr></thead>
         <tbody>
@@ -186,6 +224,46 @@ export class SheetEditor {
   protected readonly warnings = computed(() => sheetWarnings(this.category(), this.data(), this.tournament()?.date));
   protected readonly count = computed(() => this.data().players.filter((p) => p.last_name.trim() || p.first_name.trim() || p.licence.trim()).length);
   protected readonly statusLabel = computed(() => (this.sheet() ? (SHEET_STATUS[this.sheet()!.status] ?? '').toLowerCase() : 'non commencée'));
+
+  private readonly teamRoster = computed(() => this.acc.roster().filter((e) => e.team_id === this.teamId()));
+  protected readonly players = computed(() => this.teamRoster().filter((e) => e.kind === 'player'));
+  protected readonly referees = computed(() => this.teamRoster().filter((e) => e.kind === 'referee'));
+  protected readonly coaches = computed(() => this.teamRoster().filter((e) => e.kind === 'coach'));
+  /** Personnes saisies sur la feuille que l'effectif ne connaît pas encore. */
+  protected readonly newPeople = computed(() => newRosterEntries(this.teamRoster(), this.data()).length);
+
+  protected onSheet(e: RosterEntry): boolean {
+    return isOnSheet(this.data().players, e);
+  }
+
+  protected tick(e: RosterEntry): void {
+    const before = this.data().players;
+    const after = togglePlayer(before, e);
+    if (!this.onSheet(e) && after.length === before.length && after.filter((p) => p.last_name || p.first_name || p.licence).length === before.filter((p) => p.last_name || p.first_name || p.licence).length) {
+      this.message.set(`${this.max} joueurs au maximum sur la feuille.`);
+    }
+    this.data.update((d) => ({ ...d, players: after }));
+  }
+
+  protected chooseReferee(ev: Event): void {
+    const e = this.referees().find((r) => r.id === this.val(ev));
+    if (e) this.data.update((d) => ({ ...d, referees: pickReferee(d.referees, e) }));
+    (ev.target as HTMLSelectElement).value = '';
+  }
+
+  protected chooseCoach(ev: Event): void {
+    const e = this.coaches().find((c) => c.id === this.val(ev));
+    if (e) this.data.update((d) => ({ ...d, coach: { last_name: e.last_name, first_name: e.first_name, licence: e.licence, qualification: e.qualification } }));
+    (ev.target as HTMLSelectElement).value = '';
+  }
+
+  protected async remember(): Promise<void> {
+    this.message.set((await this.acc.saveToRoster(this.teamId(), this.data())) ?? 'Effectif mis à jour.');
+  }
+
+  protected async forget(e: RosterEntry): Promise<void> {
+    this.message.set((await this.acc.removeFromRoster(e.id)) ?? `${e.first_name} ${e.last_name} retiré(e) de l'effectif.`);
+  }
 
   protected val(e: Event): string {
     return (e.target as HTMLInputElement).value;
