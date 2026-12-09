@@ -29,3 +29,15 @@ export function toLocalInput(iso: string | null): string {
 export function fromLocalInput(value: string): string | null {
   return value ? new Date(value).toISOString() : null;
 }
+
+/**
+ * Période d'inscription par défaut : ouverture tout de suite, clôture `daysBefore` jours avant le tournoi à 23 h 59 (heure locale).
+ * Renvoie null pour la clôture si elle est déjà passée.
+ */
+export function registrationWindow(date: string, daysBefore: number, now = new Date()): { opens: string; closes: string | null } {
+  const d = new Date(`${date}T12:00:00`);
+  d.setDate(d.getDate() - daysBefore);
+  const p = (n: number) => String(n).padStart(2, '0');
+  const close = new Date(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T23:59`);
+  return { opens: now.toISOString(), closes: close > now ? close.toISOString() : null };
+}
