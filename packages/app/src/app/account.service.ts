@@ -198,6 +198,11 @@ export class AccountService {
     return this.isAdmin() || this.roles().some((r) => r.role === 'organizer' && r.tournament_id === tournamentId);
   }
 
+  /** Peut saisir les scores de ce tournoi : administrateur, organisateur ou table de marque du tournoi. */
+  canEnter(tournamentId: string): boolean {
+    return this.isAdmin() || this.roles().some((r) => (r.role === 'organizer' || r.role === 'scorer') && r.tournament_id === tournamentId);
+  }
+
   readonly organizes = computed(() => this.isAdmin() || this.roles().some((r) => r.role === 'organizer'));
   readonly signedIn = computed(() => this.email() !== null);
   /** Peut créer et saisir des tournois : connecté, administrateur, organisateur ou table de marque. */

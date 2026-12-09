@@ -108,6 +108,7 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account' | 'admi
                   @if (!r.t.live && !r.local && acc.canPrepare(r.t.id)) {
                     <button type="button" class="primary" (click)="prepare(r.t.id)">Préparer le programme</button>
                   }
+                  @if (!r.local && r.t.live && acc.canEnter(r.t.id)) { <button type="button" class="link" (click)="svc.openForEntry(r.t.id)">Ouvrir pour saisir les scores</button> }
                   @if (r.local) { <button type="button" class="link danger" (click)="remove(r.local.id, r.local.name)">Retirer de cet appareil</button> }
                 </div>
               } @empty {
