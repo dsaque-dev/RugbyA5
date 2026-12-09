@@ -37,13 +37,13 @@ import { frDate } from './season-calendar';
         <tbody>
           @for (p of data().players; track $index) {
             <tr>
-              <td>{{ $index + 1 }}</td>
-              <td><input [value]="p.last_name" [disabled]="locked()" (input)="editPlayer($index, 'last_name', val($event))" aria-label="Nom" /></td>
-              <td><input [value]="p.first_name" [disabled]="locked()" (input)="editPlayer($index, 'first_name', val($event))" aria-label="Prénom" /></td>
-              <td><input [value]="p.licence" inputmode="numeric" [disabled]="locked()" (input)="editPlayer($index, 'licence', val($event))" aria-label="Licence" />
+              <td class="n">{{ $index + 1 }}</td>
+              <td data-label="Nom"><input [value]="p.last_name" [disabled]="locked()" (input)="editPlayer($index, 'last_name', val($event))" aria-label="Nom" /></td>
+              <td data-label="Prénom"><input [value]="p.first_name" [disabled]="locked()" (input)="editPlayer($index, 'first_name', val($event))" aria-label="Prénom" /></td>
+              <td data-label="Licence ou PASS RUGBY1" data-wide><input [value]="p.licence" inputmode="numeric" [disabled]="locked()" (input)="editPlayer($index, 'licence', val($event))" aria-label="Licence" />
                 <span class="muted">{{ sex(p.licence) }}</span></td>
-              <td><input type="checkbox" [checked]="!!p.minor" [disabled]="locked()" (change)="editPlayer($index, 'minor', check($event))" aria-label="Mineur" /></td>
-              <td><input type="radio" name="captain" [checked]="!!p.captain" [disabled]="locked()" (change)="setCaptain($index)" aria-label="Capitaine" /></td>
+              <td data-label="Mineur(e)"><input type="checkbox" [checked]="!!p.minor" [disabled]="locked()" (change)="editPlayer($index, 'minor', check($event))" aria-label="Mineur" /></td>
+              <td data-label="Capitaine"><input type="radio" name="captain" [checked]="!!p.captain" [disabled]="locked()" (change)="setCaptain($index)" aria-label="Capitaine" /></td>
               <td class="actions no-print">@if (!locked()) { <button type="button" class="link danger" (click)="removePlayer($index)">Retirer</button> }</td>
             </tr>
           }
@@ -58,11 +58,11 @@ import { frDate } from './season-calendar';
         <tbody>
           @for (r of data().referees; track $index) {
             <tr>
-              <td>{{ $index + 1 }}</td>
-              <td><input [value]="r.last_name" [disabled]="locked()" (input)="editReferee($index, 'last_name', val($event))" aria-label="Nom de l'arbitre" /></td>
-              <td><input [value]="r.first_name" [disabled]="locked()" (input)="editReferee($index, 'first_name', val($event))" aria-label="Prénom de l'arbitre" /></td>
-              <td><input [value]="r.licence" inputmode="numeric" [disabled]="locked()" (input)="editReferee($index, 'licence', val($event))" aria-label="Licence de l'arbitre" /></td>
-              <td><input type="checkbox" [checked]="!!r.trained" [disabled]="locked()" (change)="editReferee($index, 'trained', check($event))" aria-label="Formé" /></td>
+              <td class="n">{{ $index + 1 }}</td>
+              <td data-label="Nom"><input [value]="r.last_name" [disabled]="locked()" (input)="editReferee($index, 'last_name', val($event))" aria-label="Nom de l'arbitre" /></td>
+              <td data-label="Prénom"><input [value]="r.first_name" [disabled]="locked()" (input)="editReferee($index, 'first_name', val($event))" aria-label="Prénom de l'arbitre" /></td>
+              <td data-label="Licence ou PASS RUGBY1" data-wide><input [value]="r.licence" inputmode="numeric" [disabled]="locked()" (input)="editReferee($index, 'licence', val($event))" aria-label="Licence de l'arbitre" /></td>
+              <td data-label="Formé(e)"><input type="checkbox" [checked]="!!r.trained" [disabled]="locked()" (change)="editReferee($index, 'trained', check($event))" aria-label="Formé" /></td>
             </tr>
           }
         </tbody>
@@ -73,10 +73,10 @@ import { frDate } from './season-calendar';
         <thead><tr><th>Nom</th><th>Prénom</th><th>Licence ou PASS RUGBY1</th><th>Diplômé(e)</th></tr></thead>
         <tbody>
           <tr>
-            <td><input [value]="data().coach.last_name" [disabled]="locked()" (input)="editCoach('last_name', val($event))" aria-label="Nom de l'entraîneur" /></td>
-            <td><input [value]="data().coach.first_name" [disabled]="locked()" (input)="editCoach('first_name', val($event))" aria-label="Prénom de l'entraîneur" /></td>
-            <td><input [value]="data().coach.licence" inputmode="numeric" [disabled]="locked()" (input)="editCoach('licence', val($event))" aria-label="Licence de l'entraîneur" /></td>
-            <td>
+            <td data-label="Nom"><input [value]="data().coach.last_name" [disabled]="locked()" (input)="editCoach('last_name', val($event))" aria-label="Nom de l'entraîneur" /></td>
+            <td data-label="Prénom"><input [value]="data().coach.first_name" [disabled]="locked()" (input)="editCoach('first_name', val($event))" aria-label="Prénom de l'entraîneur" /></td>
+            <td data-label="Licence ou PASS RUGBY1" data-wide><input [value]="data().coach.licence" inputmode="numeric" [disabled]="locked()" (input)="editCoach('licence', val($event))" aria-label="Licence de l'entraîneur" /></td>
+            <td data-label="Diplôme" data-wide>
               <select [disabled]="locked()" (change)="editCoach('qualification', val($event))" aria-label="Diplôme">
                 <option value="" [selected]="!data().coach.qualification">—</option>
                 <option value="D" [selected]="data().coach.qualification === 'D'">Diplômé (D)</option>
