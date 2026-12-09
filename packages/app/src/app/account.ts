@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { ScorersTab } from './scorers-tab';
 import { SheetsOrganizer } from './sheets-organizer';
+import { AccountsAdmin } from './accounts-admin';
 import { HostingAdmin } from './hosting-admin';
 import { HostingOffers } from './hosting-offers';
 import { RegistrationsTab } from './registrations-tab';
@@ -10,11 +11,11 @@ import { SeasonForm } from './season-form';
 import { ConfirmService } from './confirm';
 import { AccountService, TEAM_CATEGORIES, type Club } from './account.service';
 
-type Tab = 'equipes' | 'inscriptions' | 'feuilles' | 'marque' | 'candidatures' | 'attribution' | 'tournois' | 'toutes' | 'clubs' | 'saisons';
+type Tab = 'equipes' | 'inscriptions' | 'feuilles' | 'marque' | 'candidatures' | 'attribution' | 'tournois' | 'toutes' | 'clubs' | 'saisons' | 'comptes';
 
 @Component({
   selector: 'app-account',
-  imports: [ScorersTab, SheetsOrganizer, HostingAdmin, HostingOffers, RegistrationsTab, SeasonForm, TeamsList, TournamentsAdmin],
+  imports: [AccountsAdmin, ScorersTab, SheetsOrganizer, HostingAdmin, HostingOffers, RegistrationsTab, SeasonForm, TeamsList, TournamentsAdmin],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section>
@@ -54,6 +55,7 @@ type Tab = 'equipes' | 'inscriptions' | 'feuilles' | 'marque' | 'candidatures' |
             <button type="button" [class.active]="tab() === 'tournois'" (click)="go('tournois')">Tournois</button>
             <button type="button" [class.active]="tab() === 'clubs'" (click)="go('clubs')">Clubs</button>
             <button type="button" [class.active]="tab() === 'saisons'" (click)="go('saisons')">Saisons</button>
+            <button type="button" [class.active]="tab() === 'comptes'" (click)="go('comptes')">Comptes</button>
           }
         </nav>
         @if (message()) { <p class="banner">{{ message() }}</p> }
@@ -149,6 +151,8 @@ type Tab = 'equipes' | 'inscriptions' | 'feuilles' | 'marque' | 'candidatures' |
             </div>
             <button type="button" class="primary" [disabled]="!newCode() || !newName()" (click)="addClub()">Ajouter le club</button>
           }
+        } @else if (tab() === 'comptes' && acc.isAdmin()) {
+          <app-accounts-admin />
         } @else if (tab() === 'saisons' && acc.isAdmin()) {
           <app-season-form />
         }

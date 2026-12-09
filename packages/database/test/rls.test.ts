@@ -10,7 +10,7 @@ const SUPABASE_STUB = `
   create role anon nologin;
   create role authenticated nologin;
   create schema auth;
-  create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb);
+  create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb, last_sign_in_at timestamptz);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth to anon, authenticated;
@@ -557,6 +557,58 @@ describe("annulation d'une inscription retenue", () => {
 
   it('la migration est relançable', async () => {
     const file = readFileSync(join(MIGRATIONS, '20261210100000_registration_cancel_pending.sql'), 'utf8');
+    await db.exec(file);
+    await db.exec(file);
+  });
+});
+
+describe('gestion des comptes', () => {
+  beforeEach(async () => {
+    await db.query("update public.profiles set email = 'x@club.fr' where id = $1", [OTHER]);
+  });
+
+  it("l'administrateur liste les comptes, un autre utilisateur est refusé", async () => {
+    const rows = await as<{ id: string; email: string }>(ADMIN, 'select * from public.admin_accounts()');
+    expect(rows.map((r) => r.id)).toContain(OTHER);
+    await rejected(OTHER, 'select * from public.admin_accounts()');
+    await rejected(null, 'select * from public.admin_accounts()');
+  });
+
+  it("nomme et retire un administrateur, sans retirer le dernier ni soi-même", async () => {
+    expect(await as(ADMIN, 'select public.set_admin($1, true) as r', [OTHER])).toEqual([{ r: null }]);
+    expect(await as(ADMIN, 'select public.set_admin($1, true) as r', [OTHER])).toEqual([{ r: null }]);
+    expect((await as<{ r: string }>(ADMIN, 'select public.set_admin($1, false) as r', [ADMIN]))[0]!.r).toContain('propre rôle');
+    expect(await as(ADMIN, 'select public.set_admin($1, false) as r', [OTHER])).toEqual([{ r: null }]);
+    expect((await as<{ r: string }>(ADMIN, 'select public.set_admin($1, false) as r', [ADMIN]))[0]!.r).toContain('propre rôle');
+    await rejected(OTHER, 'select public.set_admin($1, true)', [OTHER]);
+  });
+
+  it("le dernier administrateur ne peut pas être retiré par un autre administrateur supprimé", async () => {
+    await as(ADMIN, 'select public.set_admin($1, true)', [OTHER]);
+    await as(OTHER, 'select public.set_admin($1, false)', [ADMIN]);
+    expect((await as<{ r: string }>(OTHER, 'select public.set_admin($1, false) as r', [OTHER]))[0]!.r).toContain('propre rôle');
+    expect((await db.query("select count(*)::int as n from public.user_roles where role = 'admin'")).rows).toEqual([{ n: 1 }]);
+  });
+
+  it("renomme un compte", async () => {
+    await as(ADMIN, "update public.profiles set display_name = 'Camille' where id = $1", [OTHER]);
+    expect((await db.query<{ display_name: string }>('select display_name from public.profiles where id = $1', [OTHER])).rows[0]!.display_name).toBe('Camille');
+    await as(MANAGER, "update public.profiles set display_name = 'Pirate' where id = $1", [OTHER]);
+    expect((await db.query<{ display_name: string }>('select display_name from public.profiles where id = $1', [OTHER])).rows[0]!.display_name).toBe('Camille');
+  });
+
+  it("supprime un compte libre, refuse soi-même, un compte qui gère des équipes ou un tiers", async () => {
+    expect(await as(ADMIN, 'select public.delete_account($1) as r', [OTHER])).toEqual([{ r: null }]);
+    expect((await db.query('select 1 from public.profiles where id = $1', [OTHER])).rows).toHaveLength(0);
+    expect((await as<{ r: string }>(ADMIN, 'select public.delete_account($1) as r', [ADMIN]))[0]!.r).toContain('propre compte');
+    await db.query("insert into public.teams (club_id, name, category, manager_id) values ($1, 'Ours', 'OPEN_M', $2)", [clubId, MANAGER]);
+    expect((await as<{ r: string }>(ADMIN, 'select public.delete_account($1) as r', [MANAGER]))[0]!.r).toContain('gère des équipes');
+    expect((await db.query('select 1 from public.profiles where id = $1', [MANAGER])).rows).toHaveLength(1);
+    await rejected(ORGA, 'select public.delete_account($1)', [SCORER]);
+  });
+
+  it('la migration est relançable', async () => {
+    const file = readFileSync(join(MIGRATIONS, '20261210090000_admin_accounts.sql'), 'utf8');
     await db.exec(file);
     await db.exec(file);
   });

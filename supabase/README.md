@@ -61,6 +61,8 @@ insert into public.user_roles (user_id, role)
 select id, 'admin' from auth.users where email = 'ton.adresse@exemple.fr';
 ```
 
+Les administrateurs suivants se gèrent dans l'application : Administration › Comptes (nommer ou retirer un admin, renommer, rattacher à un club, supprimer). La base garantit qu'il reste toujours au moins un administrateur.
+
 ## Connexion dans l'application
 
 L'application se connecte avec un lien magique envoyé par e-mail. Dans Supabase, **Authentication → URL Configuration** :
