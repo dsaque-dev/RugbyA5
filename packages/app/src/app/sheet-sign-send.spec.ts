@@ -11,6 +11,7 @@ function setup() {
     teams: () => [{ id: 'T1', name: 'Ours', category: 'OPEN_M', club: { id: 'c', code: 'C', name: 'Club' } }],
     tournaments: () => [{ id: 'X', date: '2026-12-13', half_day: 'morning', category: 'OPEN_M', season_dates: { kind: 'open', round_number: 5 }, clubs: null }],
     sheets: () => [],
+    roster: () => [],
     saveSheet: async (_t: string, _team: string, _d: unknown, status: string, signature?: unknown) => {
       saved.push({ status, signed: !!signature });
       return null;

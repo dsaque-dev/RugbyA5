@@ -1,5 +1,6 @@
 import { defaultFormat, existingTournament, hostedTournamentName, weekendDay } from './hosting';
 import type { SheetSignature } from './signature';
+import { newRosterEntries, type RosterEntry } from './roster';
 import { cleanSheet, type SheetCoach, type SheetData, type SheetPlayer, type SheetReferee } from './match-sheet';
 import { cacheRoles, cachedRoles, canRunTournaments, clearCachedRoles, roleLabels, type RoleRow } from './roles';
 import { computed, inject, Injectable, InjectionToken, signal } from '@angular/core';
@@ -185,6 +186,8 @@ export class AccountService {
   readonly registrations = signal<Registration[]>([]);
   readonly offers = signal<HostingOffer[]>([]);
   readonly sheets = signal<MatchSheet[]>([]);
+  /** Effectif des équipes que l'on gère (ou des équipes inscrites aux tournois que l'on organise). */
+  readonly roster = signal<RosterEntry[]>([]);
   /** Tournois publiés : lisibles sans compte. */
   readonly publicTournaments = signal<PublicTournamentRow[]>([]);
   /** Représentants de club : les siens, ou tous pour l'administrateur. */
@@ -279,6 +282,8 @@ export class AccountService {
     this.registrations.set((registrations.data ?? []) as Registration[]);
     const sheets = await this.client.from('match_sheets').select('id, tournament_id, team_id, players, referees, coach, signature, status, verified_at');
     this.sheets.set((sheets.data ?? []) as unknown as MatchSheet[]);
+    const roster = await this.client.from('team_roster').select('id, team_id, kind, last_name, first_name, licence, minor, trained, qualification').order('last_name');
+    this.roster.set((roster.data ?? []) as RosterEntry[]);
     const offers = await this.client.from('hosting_offers').select('id, season_date_id, club_id, category, preferred_day, preferred_half_day, note, status, proposed_by, clubs(name)').order('created_at');
     this.offers.set((offers.data ?? []) as unknown as HostingOffer[]);
     const members = await this.client.from('club_members').select('user_id, club_id, profiles(email, display_name)');
@@ -620,6 +625,24 @@ export class AccountService {
       .from('match_sheets')
       .upsert({ tournament_id: tournamentId, team_id: teamId, ...cleanSheet(data), status, ...(signature ? { signature } : {}) }, { onConflict: 'tournament_id,team_id' });
     if (error) return error.message.includes('row-level security') ? "Cette feuille n'est plus modifiable (déjà vérifiée) ou l'équipe n'est pas inscrite." : error.message;
+    await this.refresh();
+    return null;
+  }
+
+  /** Responsable : garde dans l'effectif les personnes de la feuille que l'équipe ne connaît pas encore. */
+  async saveToRoster(teamId: string, data: SheetData): Promise<string | null> {
+    const news = newRosterEntries(this.roster().filter((e) => e.team_id === teamId), data);
+    if (news.length === 0) return null;
+    const { error } = await this.client.from('team_roster').insert(news.map((e) => ({ ...e, team_id: teamId })));
+    if (error) return error.message;
+    await this.refresh();
+    return null;
+  }
+
+  /** Responsable : retire une personne de l'effectif (les feuilles déjà remplies ne changent pas). */
+  async removeFromRoster(id: string): Promise<string | null> {
+    const { error } = await this.client.from('team_roster').delete().eq('id', id);
+    if (error) return error.message;
     await this.refresh();
     return null;
   }
