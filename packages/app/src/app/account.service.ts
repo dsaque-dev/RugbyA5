@@ -530,6 +530,40 @@ export class AccountService {
     return null;
   }
 
+  /**
+   * Administrateur : attribue un tournoi à un club sans candidature (ou en changeant de club). Crée le tournoi de cette date et catégorie
+   * s'il n'existe pas, désigne les représentants du club comme organisateurs, et refuse les candidatures restantes pour ce tournoi.
+   */
+  async assignClub(seasonDateId: string, category: string | null, clubId: string, day: 'saturday' | 'sunday', half: 'morning' | 'afternoon'): Promise<string | null> {
+    const date = this.seasons().flatMap((s) => s.season_dates).find((d) => d.id === seasonDateId);
+    if (!date) return 'Date du calendrier introuvable.';
+    const when = weekendDay(date.weekend_start, day);
+    const existing = existingTournament(this.tournaments(), { season_date_id: seasonDateId, category });
+    let tournamentId = existing?.id;
+    if (existing) {
+      const up = await this.client.from('tournaments').update({ host_club_id: clubId, date: when, half_day: half }).eq('id', existing.id);
+      if (up.error) return up.error.message;
+    } else {
+      const created = await this.client
+        .from('tournaments')
+        .insert({ season_date_id: seasonDateId, category, name: hostedTournamentName(date.kind, date.round_number, category), date: when, half_day: half, host_club_id: clubId, ...defaultFormat(date.kind) })
+        .select('id')
+        .single();
+      if (created.error) return created.error.message;
+      tournamentId = (created.data as { id: string }).id;
+    }
+    const reps = this.members().filter((m) => m.club_id === clubId).map((m) => ({ user_id: m.user_id, role: 'organizer', tournament_id: tournamentId }));
+    if (reps.length > 0) {
+      const role = await this.client.from('user_roles').upsert(reps, { onConflict: 'user_id,role,tournament_id', ignoreDuplicates: true });
+      if (role.error) return role.error.message;
+    }
+    const sameCategory = category === null ? 'category.is.null' : `category.eq.${category}`;
+    const others = await this.client.from('hosting_offers').update({ status: 'declined' }).eq('season_date_id', seasonDateId).eq('status', 'proposed').or(sameCategory);
+    if (others.error) return others.error.message;
+    await this.refresh();
+    return null;
+  }
+
   /** Connexion avec le code à 6 chiffres reçu par e-mail (même e-mail que le lien) : fonctionne depuis n'importe quel appareil. */
   async verifyCode(email: string, token: string): Promise<string | null> {
     const { error } = await this.client.auth.verifyOtp({ email: email.trim(), token: token.trim(), type: 'email' });

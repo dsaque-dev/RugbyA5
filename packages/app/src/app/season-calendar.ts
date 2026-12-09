@@ -60,3 +60,44 @@ export function frWeekend(saturday: string): string {
   if (sm === (m ?? 1) - 1) return `${d}-${sd} ${MONTHS[sm]} ${y}`;
   return `${d} ${MONTHS[(m ?? 1) - 1]}-${sd} ${MONTHS[sm]} ${sy}`;
 }
+
+const addDays = (iso: string, days: number): string => {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+
+const addYear = (iso: string): string => {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCFullYear(d.getUTCFullYear() + 1);
+  return d.toISOString().slice(0, 10);
+};
+
+export interface SeasonDraft {
+  label: string;
+  starts_on: string;
+  ends_on: string;
+  hosting_offers_close_on: string;
+  opens: string[];
+  ferias: string[];
+  final: string;
+}
+
+/**
+ * Brouillon de la saison suivante à partir d'une saison : intitulé et bornes un an plus tard, chaque week-end décalé de 52 semaines
+ * (même samedi, un an après, à un jour près dans l'année). L'administrateur ajuste ensuite les dates qui changent.
+ */
+export function nextSeasonDraft(season: { label: string; starts_on: string; ends_on: string; hosting_offers_close_on: string | null; season_dates: readonly { kind: string; round_number: number; weekend_start: string }[] }): SeasonDraft {
+  const range = /^(\d{4})\/(\d{4})$/.exec(season.label);
+  const byRound = (kind: string) =>
+    season.season_dates.filter((d) => d.kind === kind).sort((a, b) => a.round_number - b.round_number).map((d) => addDays(d.weekend_start, 364));
+  return {
+    label: range ? `${Number(range[1]) + 1}/${Number(range[2]) + 1}` : '',
+    starts_on: addYear(season.starts_on),
+    ends_on: addYear(season.ends_on),
+    hosting_offers_close_on: season.hosting_offers_close_on ? addYear(season.hosting_offers_close_on) : '',
+    opens: byRound('open'),
+    ferias: byRound('feria'),
+    final: byRound('final')[0] ?? '',
+  };
+}
