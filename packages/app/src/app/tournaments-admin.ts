@@ -48,51 +48,48 @@ import { ConfirmService } from './confirm';
                 <button type="button" class="link" (click)="toggleRegs(t.id)">{{ detail() === t.id ? 'Masquer les inscriptions' : 'Gérer les inscriptions' }}</button>
               </td>
             </tr>
-            @if (detail() === t.id) {
-              <tr>
-                <td colspan="3">
-                  <div class="regs">
-                    <p>{{ summary(t) }}</p>
-                    @if (regs(t.id).length > 0) {
-                      <label>Équipes à retenir
-                        <select (change)="target.set(+val($event))">
-                          @for (n of sizes(t); track n) { <option [value]="n" [selected]="n === targetSize(t)">{{ n }} équipes</option> }
-                        </select>
-                      </label>
-                      <button type="button" class="primary" [disabled]="!targetSize(t)" (click)="select(t)">{{ selectLabel(t) }}</button>
-                      <table class="calendar clubs">
-                        <thead><tr><th>#</th><th>Équipe</th><th>Club</th><th>Inscrite le</th><th>Statut</th><th></th></tr></thead>
-                        <tbody>
-                          @for (r of allRegs(t.id); track r.id; let i = $index) {
-                            <tr [class.muted]="r.status === 'declined'">
-                              <td>{{ i + 1 }}</td>
-                              <td>{{ r.team }}</td>
-                              <td>{{ r.club }}</td>
-                              <td>{{ r.at }}</td>
-                              <td>{{ statusLabel(r.status) }}</td>
-                              <td class="actions">
-                                @if (r.status === 'declined') {
-                                  <button type="button" class="link" (click)="setStatus(r.id, 'registered')">Rétablir</button>
-                                } @else {
-                                  <button type="button" class="link" (click)="setStatus(r.id, 'accepted')">Retenir</button>
-                                  <button type="button" class="link" (click)="setStatus(r.id, 'waiting')">Attente</button>
-                                  <button type="button" class="link danger" (click)="setStatus(r.id, 'declined')">Refuser</button>
-                                }
-                              </td>
-                            </tr>
-                          }
-                        </tbody>
-                      </table>
-                      <p class="muted">Quand les équipes retenues sont prêtes, prépare le programme depuis Tournois : elles sont déjà cochées.</p>
-                    }
-                  </div>
-                </td>
-              </tr>
-            }
           }
         }
       </tbody>
     </table>
+    @if (detailTournament(); as t) {
+      <section class="regs card static">
+        <h3>Inscriptions · {{ title(t) }}</h3>
+        <p>{{ summary(t) }}</p>
+                    @if (regs(t.id).length > 0) {
+        <label>Équipes à retenir
+          <select (change)="target.set(+val($event))">
+            @for (n of sizes(t); track n) { <option [value]="n" [selected]="n === targetSize(t)">{{ n }} équipes</option> }
+          </select>
+        </label>
+        <button type="button" class="primary" [disabled]="!targetSize(t)" (click)="select(t)">{{ selectLabel(t) }}</button>
+        <table class="calendar clubs">
+          <thead><tr><th>#</th><th>Équipe</th><th>Club</th><th>Inscrite le</th><th>Statut</th><th></th></tr></thead>
+          <tbody>
+            @for (r of allRegs(t.id); track r.id; let i = $index) {
+              <tr [class.muted]="r.status === 'declined'">
+                <td>{{ i + 1 }}</td>
+                <td>{{ r.team }}</td>
+                <td>{{ r.club }}</td>
+                <td>{{ r.at }}</td>
+                <td>{{ statusLabel(r.status) }}</td>
+                <td class="actions">
+                  @if (r.status === 'declined') {
+                    <button type="button" class="link" (click)="setStatus(r.id, 'registered')">Rétablir</button>
+                  } @else {
+                    <button type="button" class="link" (click)="setStatus(r.id, 'accepted')">Retenir</button>
+                    <button type="button" class="link" (click)="setStatus(r.id, 'waiting')">Attente</button>
+                    <button type="button" class="link danger" (click)="setStatus(r.id, 'declined')">Refuser</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <p class="muted">Quand les équipes retenues sont prêtes, prépare le programme depuis Tournois : elles sont déjà cochées.</p>
+                    }
+      </section>
+    }
   `,
 })
 export class TournamentsAdmin {
@@ -109,6 +106,7 @@ export class TournamentsAdmin {
   protected readonly published = signal(false);
   protected readonly message = signal('');
   protected readonly detail = signal<string | null>(null);
+  protected readonly detailTournament = computed(() => this.acc.tournaments().find((t) => t.id === this.detail()));
   protected readonly target = signal<number | null>(null);
 
   protected readonly shown = computed(() => {
@@ -203,6 +201,9 @@ export class TournamentsAdmin {
 
   /** Nombre d'équipes visé : le choix de l'administrateur, sinon la taille exacte ou la plus grande qui tient. */
   protected targetSize(t: TournamentRow): number | null {
+    const kept = this.regs(t.id).filter((r) => r.status === 'accepted').length;
+    // Une sélection déjà faite sert de cible quand elle correspond à un format ; sinon on part du nombre d'inscrites.
+    if (kept > 0 && this.sizes(t).includes(kept)) return this.target() ?? kept;
     return this.target() ?? fittingSize(this.regs(t.id).length, this.sizes(t)).size;
   }
 
@@ -211,8 +212,10 @@ export class TournamentsAdmin {
     if (n === 0) return 'Aucune inscription pour le moment.';
     const kept = this.regs(t.id).filter((r) => r.status === 'accepted').length;
     const waiting = this.regs(t.id).filter((r) => r.status === 'waiting').length;
-    if (kept > 0 && this.sizes(t).includes(kept)) return `${kept} équipes retenues${waiting ? `, ${waiting} en liste d'attente` : ''} : la sélection correspond à un format. Prépare le programme depuis Tournois.`;
-    if (kept > 0) return `${kept} équipes retenues : aucun format à ${kept}. Ajuste la sélection (Retenir / Attente).`;
+    const todo = this.regs(t.id).filter((r) => r.status === 'registered').length;
+    const rest = `${waiting ? `, ${waiting} en liste d'attente` : ''}${todo ? `, ${todo} à traiter` : ''}`;
+    if (kept > 0 && this.sizes(t).includes(kept)) return `${kept} équipes retenues${rest} : la sélection correspond à un format. Prépare le programme depuis Tournois.`;
+    if (kept > 0) return `${kept} équipes retenues${rest} : aucun format à ${kept}. Ajuste la sélection (Retenir / Attente).`;
     const fit = fittingSize(n, this.sizes(t));
     if (fit.exact) return `${n} équipes inscrites : correspond à un format, il suffit de valider.`;
     return fit.size ? `${n} équipes inscrites : aucun format à ${n}. Retenir ${fit.size} équipes (une par club, puis premier arrivé, premier servi) ; les autres passent en liste d'attente.` : `${n} équipes inscrites : pas assez pour un format.`;

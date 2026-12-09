@@ -6,7 +6,7 @@ import { SheetEditor } from './sheet-editor';
 import { frDate } from './season-calendar';
 import { tournamentTitle, tournamentWhen } from './tournament-label';
 
-const STATUS: Record<string, string> = { registered: 'Inscrite', accepted: 'Acceptée', waiting: "Liste d'attente", declined: 'Refusée' };
+const STATUS: Record<string, string> = { registered: 'Inscrite', accepted: 'Retenue', waiting: "Liste d'attente", declined: 'Refusée' };
 
 /** Inscription des équipes aux tournois dont les inscriptions sont ouvertes. */
 @Component({
