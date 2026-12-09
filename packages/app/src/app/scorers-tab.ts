@@ -14,11 +14,13 @@ import { tournamentTitle, tournamentWhen } from './tournament-label';
     @if (mine().length === 0) {
       <p class="muted">Tu n'organises aucun tournoi pour l'instant.</p>
     } @else {
+      @if (!tournamentId()) {
       <label>Tournoi
         <select (change)="choose(val($event))">
           @for (t of mine(); track t.id) { <option [value]="t.id" [selected]="t.id === current()">{{ title(t) }} · {{ when(t) }}</option> }
         </select>
       </label>
+      }
       <label>Lieu <input [value]="venue()" (input)="venue.set(val($event))" maxlength="200" placeholder="Ex. Stade Jean-Bouin, 26 av. du Général Sarrail, Paris 16e" /></label>
       <button type="button" class="primary" [disabled]="!current()" (click)="saveVenue()">Enregistrer le lieu</button>
       <h3>Table de marque</h3>

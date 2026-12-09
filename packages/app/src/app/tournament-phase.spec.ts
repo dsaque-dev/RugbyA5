@@ -14,6 +14,7 @@ describe('état unique du tournoi', () => {
     expect(phase({ registration_closes_at: '2026-12-08T22:59:00Z', keptTeams: 8 })).toBe('teams_selected');
     expect(phase({ hasProgram: true, keptTeams: 8 })).toBe('program_ready');
     expect(phase({ hasProgram: true }, '2026-12-13')).toBe('running');
+    expect(phase({ hasProgram: true }, '2026-12-14')).toBe('to_close');
     expect(phase({ hasProgram: true, closedAt: '2026-12-13T18:00:00Z' }, '2026-12-13')).toBe('done');
   });
 
@@ -22,6 +23,6 @@ describe('état unique du tournoi', () => {
   });
 
   it('chaque état a un libellé', () => {
-    expect(Object.keys(PHASE_LABEL)).toHaveLength(8);
+    expect(Object.keys(PHASE_LABEL)).toHaveLength(9);
   });
 });

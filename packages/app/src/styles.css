@@ -92,7 +92,7 @@ header nav button.active { color: var(--navy); font-weight: 700; border-bottom-c
 .home .tiles button { padding: 1rem; font-size: 1.05rem; }
 .home h3 { text-align: left; }
 .news { min-height: 6rem; border: 1px dashed #bbb; border-radius: 8px; padding: .75rem; text-align: left; }
-.home .banner { max-width: 100%; height: auto; border-radius: 10px; }
+.home .hero { display: block; max-width: 100%; height: auto; border-radius: 10px; }
 header .brand .logo { height: 40px; width: auto; border-radius: 6px; }
 .sheet-players input { margin: 0; }
 /* Feuille de match : modèle de la ligue, imprimable seule */
@@ -133,7 +133,7 @@ svg.signature-view { width: 100%; max-width: 220px; height: auto; border-bottom:
   /* Les colonnes de la grille du programme ne s'élargissent pas au-delà de l'écran : le tableau défile dans son cadre. */
   .sheet .two > *, .sheet .field { min-width: 0; max-width: 100%; }
   .tabs { flex-wrap: wrap; }
-  img.banner { max-width: 100%; height: auto; }
+  img.hero { max-width: 100%; height: auto; }
   .sheet-players, .sheet-players tbody { display: block; }
   .sheet-players thead { display: none; }
   .sheet-players tr { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem .6rem; padding: .6rem; margin-bottom: .6rem; border: 1px solid #d5d9de; border-radius: 6px; background: #fff; }

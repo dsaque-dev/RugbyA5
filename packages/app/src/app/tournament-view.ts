@@ -42,13 +42,15 @@ export function lowerFirst(text: string): string {
           @if (t.dbTournamentId && acc.canEnter(t.dbTournamentId)) {
             <p><button type="button" class="primary" (click)="enter(t.dbTournamentId)">Saisir les scores sur cet appareil</button></p>
           }
+        } @else if (frozen()) {
+          <p class="warn" role="status">Résultats validés : le tournoi est figé. Pour corriger un score, l'administrateur doit le rouvrir.</p>
         } @else if (t.dbTournamentId) {
           <p class="sync" [class.ok]="indicator().tone === 'ok'" [class.alert]="indicator().tone === 'alert'" role="status">{{ indicator().text }}</p>
         }
         <nav class="tabs">
           <button type="button" [class.active]="tab() === 'programme'" (click)="tab.set('programme')">Programme</button>
           <button type="button" [class.active]="tab() === 'matchs'" (click)="tab.set('matchs')">Matchs</button>
-          @if (!svc.readOnly()) { <button type="button" [class.active]="tab() === 'terrain'" (click)="tab.set('terrain')">Terrain</button> }
+          @if (editable()) { <button type="button" [class.active]="tab() === 'terrain'" (click)="tab.set('terrain')">Terrain</button> }
           <button type="button" [class.active]="tab() === 'classements'" (click)="tab.set('classements')">Classements</button>
         </nav>
 
@@ -56,7 +58,7 @@ export function lowerFirst(text: string): string {
 
         @if (tab() === 'programme') {
           <app-programme-sheet />
-        } @else if (tab() === 'terrain' && !svc.readOnly()) {
+        } @else if (tab() === 'terrain' && editable()) {
           <app-field-mode />
         } @else if (tab() === 'matchs') {
           @for (slot of slots(); track slot.slot) {
@@ -76,12 +78,12 @@ export function lowerFirst(text: string): string {
                 <div class="muted">Arbitre : {{ referees(m) }}</div>
 
                 @if (m.homeId && m.awayId) {
-                  @if (m.status === 'needs_sudden_death' && !svc.readOnly()) {
+                  @if (m.status === 'needs_sudden_death' && editable()) {
                     <p class="warn">Égalité{{ m.result ? ' (' + m.result.home.score + ' - ' + m.result.away.score + ' avec bonus)' : '' }} : mort subite. Qui marque ?</p>
                     <button type="button" (click)="svc.suddenDeath(m.id, 'home')">{{ svc.teamName()(m.homeId) }}</button>
                     <button type="button" (click)="svc.suddenDeath(m.id, 'away')">{{ svc.teamName()(m.awayId) }}</button>
                   }
-                  @if (m.status !== 'waiting' && !svc.readOnly()) {
+                  @if (m.status !== 'waiting' && editable()) {
                     <div class="entry">
                       <input type="number" min="0" inputmode="numeric" #h [value]="m.homeScore ?? ''" aria-label="Essais équipe 1" />
                       <input type="number" min="0" inputmode="numeric" #a [value]="m.awayScore ?? ''" aria-label="Essais équipe 2" />
@@ -96,7 +98,7 @@ export function lowerFirst(text: string): string {
                         <strong>Signatures</strong>
                         <div class="sign-grid">
                           @for (r of signRoles; track r) {
-                            <div class="sign-slot" role="button" tabindex="0" [attr.aria-label]="(svc.signatureOf(m.id, r) ? 'Refaire la signature : ' : 'Signer : ') + signLabel(m, r)" [class.active]="signing()?.matchId === m.id && signing()?.role === r" (click)="signing.set({ matchId: m.id, role: r })" (keydown.enter)="signing.set({ matchId: m.id, role: r })" [class.done]="m.signatures[r] === 'valid'" [class.stale]="m.signatures[r] === 'outdated'">
+                            <div class="sign-slot" role="button" tabindex="0" [attr.aria-label]="(svc.signatureOf(m.id, r) ? 'Refaire la signature : ' : 'Signer : ') + signLabel(m, r)" [class.active]="signing()?.matchId === m.id && signing()?.role === r" (click)="startSign(m.id, r)" (keydown.enter)="startSign(m.id, r)" [class.done]="m.signatures[r] === 'valid'" [class.stale]="m.signatures[r] === 'outdated'">
                               <span class="sign-who">{{ signLabel(m, r) }}{{ r === 'referee2' ? ' (facultatif)' : '' }}</span>
                               @if (svc.signatureOf(m.id, r); as sg) {
                                 <app-signature-view [signature]="sg.signature" [label]="signLabel(m, r)" />
@@ -183,6 +185,19 @@ export class TournamentView {
 
   protected readonly svc = inject(TournamentService);
   protected readonly acc = inject(AccountService);
+
+  /** Résultats validés : le tournoi est figé pour tous sauf l'administrateur (le serveur refuse aussi les nouveaux scores). */
+  protected readonly frozen = computed(() => {
+    const id = this.svc.current()?.dbTournamentId;
+    const t = id ? this.acc.tournaments().find((x) => x.id === id) : undefined;
+    return !!t?.results_validated_at && !this.acc.isAdmin();
+  });
+  /** Saisie possible : tournoi ouvert en saisie et non figé. */
+  protected readonly editable = computed(() => !this.svc.readOnly() && !this.frozen());
+
+  protected startSign(matchId: string, role: SignRole): void {
+    if (this.editable()) this.signing.set({ matchId, role });
+  }
   protected readonly signRoles: SignRole[] = ['home', 'away', 'referee', 'referee2'];
   protected readonly signing = signal<{ matchId: string; role: SignRole } | null>(null);
   protected readonly signMessage = signal('');
