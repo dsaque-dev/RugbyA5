@@ -1,0 +1,10 @@
+{
+  // Publication de l'appli Angular sur Cloudflare (Workers, fichiers statiques).
+  "name": "rugby-a5",
+  "compatibility_date": "2026-12-09",
+  "assets": {
+    "directory": "./packages/app/dist/app/browser",
+    // Appli à page unique : tout lien direct (/compte, /tournois…) renvoie index.html.
+    "not_found_handling": "single-page-application"
+  }
+}
