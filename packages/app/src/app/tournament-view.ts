@@ -9,6 +9,7 @@ import { frDate } from './season-calendar';
 import { SignaturePad } from './signature-pad';
 import { SignatureView } from './signature-view';
 import { missingSignatures, type Signature } from './signature';
+import { FieldMode } from './field-mode';
 import { ProgrammeSheet } from './programme-sheet';
 import { TournamentClosure } from './tournament-closure';
 import { RegionalUpdate } from './regional-update';
@@ -28,7 +29,7 @@ export function lowerFirst(text: string): string {
 
 @Component({
   selector: 'app-tournament-view',
-  imports: [ProgrammeSheet, RegionalUpdate, SignaturePad, SignatureView, TournamentClosure],
+  imports: [FieldMode, ProgrammeSheet, RegionalUpdate, SignaturePad, SignatureView, TournamentClosure],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (svc.current(); as t) {
@@ -47,6 +48,7 @@ export function lowerFirst(text: string): string {
         <nav class="tabs">
           <button type="button" [class.active]="tab() === 'programme'" (click)="tab.set('programme')">Programme</button>
           <button type="button" [class.active]="tab() === 'matchs'" (click)="tab.set('matchs')">Matchs</button>
+          @if (!svc.readOnly()) { <button type="button" [class.active]="tab() === 'terrain'" (click)="tab.set('terrain')">Terrain</button> }
           <button type="button" [class.active]="tab() === 'classements'" (click)="tab.set('classements')">Classements</button>
         </nav>
 
@@ -54,6 +56,8 @@ export function lowerFirst(text: string): string {
 
         @if (tab() === 'programme') {
           <app-programme-sheet />
+        } @else if (tab() === 'terrain' && !svc.readOnly()) {
+          <app-field-mode />
         } @else if (tab() === 'matchs') {
           @for (slot of slots(); track slot.slot) {
             <h3>{{ time(slot.matches[0]!) }} · créneau {{ slot.slot + 1 }}</h3>
@@ -220,7 +224,7 @@ export class TournamentView {
   }
 
   protected readonly indicator = computed(() => syncIndicator(this.svc.syncStatus(), this.svc.pending()));
-  protected readonly tab = signal<'programme' | 'matchs' | 'classements'>('programme');
+  protected readonly tab = signal<'programme' | 'matchs' | 'terrain' | 'classements'>('programme');
 
   protected readonly slots = computed(() => {
     const by = new Map<number, MatchState[]>();
