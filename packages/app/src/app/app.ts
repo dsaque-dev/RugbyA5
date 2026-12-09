@@ -6,7 +6,8 @@ import { FORMATS } from './formats';
 import { sheetsToFill, upcomingTournaments } from './home';
 import { RankingPage } from './ranking-page';
 import { dateLabel, frDate } from './season-calendar';
-import { AccountService, registrationOpen, TEAM_CATEGORIES, type PublicTournamentRow } from './account.service';
+import { tournamentTitle } from './tournament-label';
+import { AccountService, registrationOpen, TEAM_CATEGORIES, type PublicTournamentRow, type TournamentRow } from './account.service';
 import { CreateTournament } from './create-tournament';
 import { TournamentService } from './tournament.service';
 import { TournamentView } from './tournament-view';
@@ -50,6 +51,17 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account' | 'admi
                   <button type="button" class="card" (click)="jumpTo(s.tournamentId, s.teamId)">
                     <strong>La feuille de match de {{ s.teamName }} est à remplir</strong>
                     <span>Tournoi du {{ fr(s.date) }}</span>
+                  </button>
+                }
+              </div>
+            }
+            @if (acc.isAdmin() && toValidate().length > 0) {
+              <div class="todo">
+                <h3>Résultats à valider</h3>
+                @for (t of toValidate(); track t.id) {
+                  <button type="button" class="card" (click)="svc.openForEntry(t.id)">
+                    <strong>{{ titleOf(t) }}</strong>
+                    <span>{{ fr(t.date) }} · clôturé par l'organisateur : vérifier et envoyer au classement</span>
                   </button>
                 }
               </div>
@@ -169,6 +181,8 @@ export class App implements OnInit {
   protected readonly todo = computed(() =>
     sheetsToFill({ userId: this.acc.userId(), teams: this.acc.teams(), registrations: this.acc.registrations(), sheets: this.acc.sheets(), tournaments: this.acc.tournaments(), today: this.today() }),
   );
+  /** Tournois clôturés par leur organisateur, dont les résultats attendent la validation de l'administrateur. */
+  protected readonly toValidate = computed(() => this.acc.tournaments().filter((t) => t.closed_at && !t.results_validated_at));
   protected readonly openRegistrations = computed(() => this.acc.tournaments().filter((t) => registrationOpen(t) && t.date >= this.today()).length);
   /** Tournoi attribué dont on prépare le programme (null : nouveau tournoi libre). */
   protected readonly prepareId = signal<string | null>(null);
@@ -200,6 +214,10 @@ export class App implements OnInit {
 
   protected publicTitle(t: PublicTournamentRow): string {
     return `${dateLabel(t.season_dates.kind, t.season_dates.round_number)} · ${t.category ? this.categoryLabel(t.category) : 'Féria'}`;
+  }
+
+  protected titleOf(t: TournamentRow): string {
+    return tournamentTitle(t);
   }
 
   protected async openPublic(id: string): Promise<void> {

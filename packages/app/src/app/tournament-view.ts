@@ -10,6 +10,7 @@ import { SignaturePad } from './signature-pad';
 import { SignatureView } from './signature-view';
 import { missingSignatures, type Signature } from './signature';
 import { ProgrammeSheet } from './programme-sheet';
+import { TournamentClosure } from './tournament-closure';
 import { RegionalUpdate } from './regional-update';
 import { TournamentService } from './tournament.service';
 
@@ -27,7 +28,7 @@ export function lowerFirst(text: string): string {
 
 @Component({
   selector: 'app-tournament-view',
-  imports: [ProgrammeSheet, RegionalUpdate, SignaturePad, SignatureView],
+  imports: [ProgrammeSheet, RegionalUpdate, SignaturePad, SignatureView, TournamentClosure],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (svc.current(); as t) {
@@ -130,7 +131,7 @@ export function lowerFirst(text: string): string {
             }
           }
         } @else {
-          @if (!svc.readOnly()) { <app-regional-update /> }
+          @if (!svc.readOnly()) { <app-tournament-closure /> <app-regional-update /> }
           <h3>Classement final</h3>
           <table>
             <thead><tr><th>Place</th><th>Équipe</th></tr></thead>
