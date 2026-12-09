@@ -47,7 +47,7 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account' | 'admi
               <div class="todo">
                 <h3>À faire</h3>
                 @for (s of todo(); track s.teamId + s.tournamentId) {
-                  <button type="button" class="card" (click)="go('account')">
+                  <button type="button" class="card" (click)="jumpTo(s.tournamentId, s.teamId)">
                     <strong>La feuille de match de {{ s.teamName }} est à remplir</strong>
                     <span>Tournoi du {{ fr(s.date) }}</span>
                   </button>
@@ -57,9 +57,9 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account' | 'admi
             @if (openRegistrations() > 0 && acc.signedIn() && acc.teams().length > 0) {
               <div class="todo">
                 <h3>Inscriptions ouvertes</h3>
-                <button type="button" class="card" (click)="go('account')">
+                <button type="button" class="card" (click)="jumpTo()">
                   <strong>{{ openRegistrations() }} tournoi{{ openRegistrations() > 1 ? 's' : '' }} ouvert{{ openRegistrations() > 1 ? 's' : '' }} aux inscriptions</strong>
-                  <span>Inscris tes équipes dans Mon compte</span>
+                  <span>Inscrire mes équipes</span>
                 </button>
               </div>
             }
@@ -215,6 +215,12 @@ export class App implements OnInit {
     this.svc.close();
     this.prepareId.set(null);
     this.section.set(section);
+  }
+
+  /** Ouvre Mon compte directement sur Inscriptions, avec la feuille de match demandée dépliée. */
+  protected jumpTo(tournamentId?: string, teamId?: string): void {
+    this.acc.jump.set({ tab: 'inscriptions', tournamentId, teamId });
+    this.go('account');
   }
 
   protected prepare(tournamentId: string): void {
