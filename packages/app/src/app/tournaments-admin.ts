@@ -54,17 +54,21 @@ import { fromLocalInput, searchMatches, toLocalInput, tournamentTitle, tournamen
                       <table class="calendar clubs">
                         <thead><tr><th>#</th><th>Équipe</th><th>Club</th><th>Inscrite le</th><th>Statut</th><th></th></tr></thead>
                         <tbody>
-                          @for (r of regs(t.id); track r.id; let i = $index) {
-                            <tr>
+                          @for (r of allRegs(t.id); track r.id; let i = $index) {
+                            <tr [class.muted]="r.status === 'declined'">
                               <td>{{ i + 1 }}</td>
                               <td>{{ r.team }}</td>
                               <td>{{ r.club }}</td>
                               <td>{{ r.at }}</td>
                               <td>{{ statusLabel(r.status) }}</td>
                               <td class="actions">
-                                <button type="button" class="link" (click)="setStatus(r.id, 'accepted')">Retenir</button>
-                                <button type="button" class="link" (click)="setStatus(r.id, 'waiting')">Attente</button>
-                                <button type="button" class="link danger" (click)="setStatus(r.id, 'declined')">Refuser</button>
+                                @if (r.status === 'declined') {
+                                  <button type="button" class="link" (click)="setStatus(r.id, 'registered')">Rétablir</button>
+                                } @else {
+                                  <button type="button" class="link" (click)="setStatus(r.id, 'accepted')">Retenir</button>
+                                  <button type="button" class="link" (click)="setStatus(r.id, 'waiting')">Attente</button>
+                                  <button type="button" class="link danger" (click)="setStatus(r.id, 'declined')">Refuser</button>
+                                }
                               </td>
                             </tr>
                           }
@@ -126,9 +130,14 @@ export class TournamentsAdmin {
 
   /** Inscriptions actives d'un tournoi (hors refusées), dans l'ordre d'arrivée. */
   protected regs(id: string) {
+    return this.allRegs(id).filter((r) => r.status !== 'declined');
+  }
+
+  /** Toutes les inscriptions, refusées comprises (elles restent visibles pour pouvoir être rétablies). */
+  protected allRegs(id: string) {
     return this.acc
       .registrations()
-      .filter((r) => r.tournament_id === id && r.status !== 'declined')
+      .filter((r) => r.tournament_id === id)
       .flatMap((r) => {
         const team = this.acc.teams().find((x) => x.id === r.team_id);
         return team ? [{ id: r.id, team: team.name, club: team.club.name, clubId: team.club.id, at: r.registered_at, status: r.status }] : [];
@@ -150,6 +159,10 @@ export class TournamentsAdmin {
   protected summary(t: TournamentRow): string {
     const n = this.regs(t.id).length;
     if (n === 0) return 'Aucune inscription pour le moment.';
+    const kept = this.regs(t.id).filter((r) => r.status === 'accepted').length;
+    const waiting = this.regs(t.id).filter((r) => r.status === 'waiting').length;
+    if (kept > 0 && this.sizes(t).includes(kept)) return `${kept} équipes retenues${waiting ? `, ${waiting} en liste d'attente` : ''} : la sélection correspond à un format. Prépare le programme depuis Tournois.`;
+    if (kept > 0) return `${kept} équipes retenues : aucun format à ${kept}. Ajuste la sélection (Retenir / Attente).`;
     const fit = fittingSize(n, this.sizes(t));
     if (fit.exact) return `${n} équipes inscrites : correspond à un format, il suffit de valider.`;
     return fit.size ? `${n} équipes inscrites : aucun format à ${n}. Retenir ${fit.size} équipes (une par club, puis premier arrivé, premier servi) ; les autres passent en liste d'attente.` : `${n} équipes inscrites : pas assez pour un format.`;
@@ -173,7 +186,7 @@ export class TournamentsAdmin {
     this.message.set(err ?? `${accepted.length} équipe(s) retenue(s)${waiting.length ? `, ${waiting.length} en liste d'attente` : ''}.`);
   }
 
-  protected async setStatus(id: string, status: 'accepted' | 'waiting' | 'declined'): Promise<void> {
+  protected async setStatus(id: string, status: 'registered' | 'accepted' | 'waiting' | 'declined'): Promise<void> {
     this.message.set((await this.acc.setRegistrationStatus([id], status)) ?? '');
   }
 

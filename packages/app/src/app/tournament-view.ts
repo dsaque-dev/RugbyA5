@@ -99,8 +99,8 @@ export function lowerFirst(text: string): string {
                               } @else {
                                 <span class="sign-empty">Toucher ici pour signer</span>
                               }
-                              @if (signing()?.matchId !== m.id || signing()?.role !== r) {
-                                <span class="sign-hint">{{ svc.signatureOf(m.id, r) ? 'Toucher pour refaire' : 'Toucher pour signer' }}</span>
+                              @if (svc.signatureOf(m.id, r) && (signing()?.matchId !== m.id || signing()?.role !== r)) {
+                                <span class="sign-hint">Toucher pour refaire</span>
                               }
                             </div>
                           }
@@ -122,6 +122,7 @@ export function lowerFirst(text: string): string {
                       }
                     </div>
                   }
+                  @if (m.forfeit && svc.readOnly()) { <p class="warn">Forfait : {{ svc.teamName()(m.forfeit === 'home' ? m.homeId : m.awayId) }}</p> }
                   @if (signedSummary(m); as sm) { <p class="muted">{{ sm }}</p> }
                 @if (m.sharedPlace) { <p class="muted">Égalité : même place pour les deux équipes.</p> }
                 }

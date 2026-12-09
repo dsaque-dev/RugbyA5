@@ -26,7 +26,11 @@ const STATUS: Record<string, string> = { registered: 'Inscrite', accepted: 'Acce
             <span>{{ team.name }} <span class="muted">({{ team.club.name }})</span></span>
             @if (registrationOf(t.id, team.id); as r) {
               <span class="status">{{ status(r.status) }}</span>
-              <button type="button" class="link danger" (click)="cancel(r.id)">Annuler</button>
+              @if (r.status === 'registered') {
+                <button type="button" class="link danger" (click)="cancel(r.id)">Annuler</button>
+              } @else {
+                <span class="muted">Pour changer, contacte l'administrateur.</span>
+              }
             } @else {
               <button type="button" class="primary" (click)="register(t.id, team.id)">Inscrire</button>
             }

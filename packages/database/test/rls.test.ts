@@ -544,6 +544,24 @@ describe('migration du second arbitre', () => {
   });
 });
 
+describe("annulation d'une inscription retenue", () => {
+  it("un responsable ne peut plus annuler une équipe retenue par l'administrateur", async () => {
+    await db.query("insert into public.teams (club_id, name, category, manager_id) values ($1, 'Ours', 'OPEN_M', $2)", [clubId, MANAGER]);
+    const team = (await db.query<{ id: string }>("select id from public.teams where name = 'Ours'")).rows[0]!.id;
+    await as(MANAGER, 'insert into public.registrations (tournament_id, team_id) values ($1, $2)', [tournamentId, team]);
+    await db.query("update public.registrations set status = 'accepted' where team_id = $1", [team]);
+    expect(await as(MANAGER, 'delete from public.registrations where team_id = $1 returning id', [team])).toHaveLength(0);
+    await db.query("update public.registrations set status = 'registered' where team_id = $1", [team]);
+    expect(await as(MANAGER, 'delete from public.registrations where team_id = $1 returning id', [team])).toHaveLength(1);
+  });
+
+  it('la migration est relançable', async () => {
+    const file = readFileSync(join(MIGRATIONS, '20261210100000_registration_cancel_pending.sql'), 'utf8');
+    await db.exec(file);
+    await db.exec(file);
+  });
+});
+
 describe('gestion des comptes', () => {
   beforeEach(async () => {
     await db.query("update public.profiles set email = 'x@club.fr' where id = $1", [OTHER]);
