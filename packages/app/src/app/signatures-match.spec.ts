@@ -123,3 +123,17 @@ describe('signatures de match : synchronisation', () => {
     expect(upserts).toHaveLength(0);
   });
 });
+
+describe('envoi en fond des autres tournois', () => {
+  it("envoie les scores d'un tournoi lié non ouvert, sans l'ouvrir", async () => {
+    const { svc, upserts } = setup();
+    const today = new Date().toISOString().slice(0, 10);
+    await svc.create(stored({ id: 'A', dbTournamentId: 'DB-A', date: today }));
+    await svc.enterScore(svc.state()!.matches[0]!.id, 2, 1);
+    await svc.create(stored({ id: 'B', dbTournamentId: 'DB-B', date: today }));
+    upserts.length = 0;
+    await svc.syncBackground();
+    const sent = upserts.filter((u) => u.table === 'tournament_events').flatMap((u) => u.rows as { tournament_id: string }[]);
+    expect(sent.some((r) => r.tournament_id === 'DB-A')).toBe(true);
+  });
+});
