@@ -5,13 +5,14 @@ Interface en français. Ce guide dit où tester, avec quels comptes, quels parco
 
 ## 1. Lancer l'application
 
-- Depuis la racine du dépôt : `npm run dev` (installe, compile les paquets, lance l'appli). Adresse : **http://localhost:4200**.
+- **Version en ligne** : **https://rugby-a5.dsaque.workers.dev** (déployée à chaque merge dans `main`, voir `docs/deploiement.md`). C'est elle qu'il faut tester en priorité, depuis un téléphone aussi.
+- En local : depuis la racine du dépôt, `npm run dev` (installe, compile les paquets, lance l'appli). Adresse : **http://localhost:4200**.
 - L'appli parle à un projet Supabase dont l'adresse et la clé publique sont dans `packages/app/src/app/supabase.config.ts`. Aucun secret n'est nécessaire pour tester.
 - Les migrations de `supabase/migrations/` (dans l'ordre des dates) et les deux scripts de `supabase/seed/` doivent être passés. Sans la vue `regional_standings`, la page Classement est vide ; sans `match_sheets` (avec `referees` et `coach`), les feuilles de match échouent.
 
 ## 2. Se connecter (point délicat pour un agent)
 
-La connexion se fait **par lien magique envoyé par e-mail** : Connexion › saisir l'e-mail › « Recevoir le lien » › ouvrir le lien reçu **dans le même navigateur**. L'adresse de retour autorisée est `http://localhost:4200/**`.
+La connexion se fait **par lien magique envoyé par e-mail** : Connexion › saisir l'e-mail › « Recevoir le lien » › ouvrir le lien reçu **dans le même navigateur**. Les adresses de retour autorisées sont `http://localhost:4200/**` et `https://rugby-a5.dsaque.workers.dev/**` (réglage Supabase › Authentication › URL Configuration).
 
 Si le modèle d'e-mail contient le code (voir `supabase/README.md`), l'e-mail contient aussi un **code à 6 chiffres** : après « Recevoir le lien », saisir le code dans « Code à 6 chiffres » › « Valider le code ». Ce chemin marche depuis n'importe quel appareil, sans ouvrir le lien.
 
@@ -25,10 +26,10 @@ Un compte se crée à la première connexion (il faut s'être connecté une fois
 |---|---|---|
 | Visiteur | Accueil, Classement, tournois publiés en lecture seule | aucune connexion |
 | Responsable d'équipe | Mes équipes, Inscriptions, feuille de match de ses équipes | créer une équipe (il en est le responsable) |
-| Représentant de club | Candidatures pour accueillir un tournoi | l'administrateur l'ajoute par e-mail (Mon compte › Attribution › Représentants des clubs) |
+| Représentant de club | Candidatures pour accueillir un tournoi | l'administrateur le rattache à un club (Administration › Comptes › « Rattacher à un club », ou Attribution › Représentants des clubs) |
 | Club organisateur | Fiche de ses tournois (feuilles de match, lieu, table de marque) | devient organisateur quand l'administrateur lui attribue un tournoi |
-| Table de marque | Saisie des scores d'un tournoi | **aucun écran** : se donne en SQL (voir ci-dessous) |
-| Administrateur | Tout : tournois, clubs, saisons, attribution, classement régional | SQL (voir ci-dessous) |
+| Table de marque | Saisie des scores d'un tournoi | l'organisateur ou l'administrateur la désigne par e-mail dans la fiche du tournoi › « Lieu et table de marque » |
+| Administrateur | Tout : tournois, clubs, saisons, attribution, classement régional | le premier administrateur se crée en SQL (voir ci-dessous) ; les suivants se nomment dans Administration › Comptes |
 
 À coller dans le SQL Editor de Supabase (remplacer l'e-mail) :
 
@@ -47,12 +48,12 @@ Il faut au minimum : un administrateur, un responsable d'équipe, un représenta
 Barre du haut, toujours visible : **Accueil · Tournois · Classement · Connexion** (devient **Mon compte** une fois connecté). Le logo ramène à l'accueil.
 
 - **Accueil** : bannière, titre, raccourcis, puis « À faire » (feuilles de match à remplir, pour un responsable : un clic ouvre directement Mon compte › Inscriptions avec la feuille concernée dépliée ; « Inscriptions ouvertes » ouvre Inscriptions), « Inscriptions ouvertes », « En direct » (tournois du jour : derniers résultats et prochains matchs, actualisés toutes les 30 s), « Cette semaine » (tournois des 7 prochains jours, y compris ceux présents sur l'appareil dont le programme n'est pas encore publié ; ceux-ci figurent aussi sous « Autres tournois sur cet appareil » dans Tournois).
-- **Tournois** : une seule liste « Tournois de la ligue » avec filtre par catégorie ; chaque carte indique date, demi-journée, club, nombre d'équipes et l'état du programme (à venir, publié, sur cet appareil). Pour l'organisateur ou l'administrateur d'un tournoi sans programme : bouton **« Préparer le programme »**, qui préremplit la création. « Nouveau tournoi » reste pour un tournoi hors calendrier. « Autres tournois sur cet appareil » liste ceux qui ne sont pas au calendrier.
+- **Tournois** : une seule liste « Tournois de la ligue » avec filtre par catégorie ; chaque carte indique date, demi-journée, club, nombre d'équipes et l'**état unique** du tournoi (À attribuer, Attribué, Inscriptions ouvertes, …, Terminé). Pour l'organisateur ou l'administrateur d'un tournoi sans programme : bouton **« Préparer le programme »**, qui préremplit la création. « Nouveau tournoi » reste pour un tournoi hors calendrier. « Autres tournois sur cet appareil » liste ceux qui ne sont pas au calendrier.
 - **Classement** : classement du championnat, un onglet par catégorie.
 - **Mon compte**, onglets selon le rôle : Mes équipes · Inscriptions · Candidatures (représentant de club). Les anciens onglets « Feuilles de match » et « Organisation » ont disparu : tout passe par la **fiche du tournoi** (page Tournois › « Mes tournois à organiser » pour l'organisateur désigné, même si le tournoi n'est pas publié ; bouton « Fiche du tournoi » sur les cartes pour l'administrateur).
-- **Administration** (administrateur seulement, dans la barre du haut) : Attribution · Toutes les équipes · Tournois · Clubs · Saisons.
+- **Administration** (administrateur seulement, dans la barre du haut) : Attribution (grille et candidatures) · Toutes les équipes · Tournois · Clubs · Saisons · Comptes.
 - **Confirmations** (suppressions, remplacement d'un programme) : boîte dans l'appli, pas du navigateur.
-- **Un tournoi ouvert** : onglets Programme · Matchs · Classements.
+- **Un tournoi ouvert** : onglets Programme · Matchs · Terrain (saisie seulement) · Classements.
 
 Catégories : Open masculin, Open féminin, Masculin +35, Mixte, Mixte +35, Mixte +50.
 
