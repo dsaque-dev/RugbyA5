@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { AccountService, registrationOpen, type TournamentRow } from './account.service';
 import { FORMATS } from './formats';
+import { currentSeason } from './hosting';
 import { fittingSize, proposeSelection } from './selection';
 import { frDate } from './season-calendar';
 import { fromLocalInput, registrationWindow, searchMatches, toLocalInput, tournamentTitle, tournamentWhen } from './tournament-label';
@@ -12,6 +13,12 @@ import { ConfirmService } from './confirm';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (message()) { <p class="banner">{{ message() }}</p> }
+    <label>Saison
+      <select (change)="seasonId.set(val($event))" aria-label="Saison">
+        @for (s of acc.seasons(); track s.id) { <option [value]="s.id" [selected]="s.id === seasonFilter()">{{ s.label }}</option> }
+        <option value="all" [selected]="seasonFilter() === 'all'">Toutes les saisons</option>
+      </select>
+    </label>
     <label>Rechercher <input [value]="search()" (input)="search.set(val($event))" placeholder="D5, féria, club…" /></label>
     <p class="muted">{{ shown().length }} tournoi(s)</p>
     <div class="batch">
@@ -109,9 +116,21 @@ export class TournamentsAdmin {
   protected readonly detailTournament = computed(() => this.acc.tournaments().find((t) => t.id === this.detail()));
   protected readonly target = signal<number | null>(null);
 
+  /** Saison choisie ; par défaut la saison en cours, sinon la plus récente (deux saisons donnent deux « D6 » identiques). */
+  protected readonly seasonId = signal('');
+  protected readonly seasonFilter = computed(() => {
+    if (this.seasonId()) return this.seasonId();
+    const seasons = this.acc.seasons();
+    return (currentSeason(seasons, new Date().toISOString().slice(0, 10)) ?? seasons[0])?.id ?? 'all';
+  });
+
   protected readonly shown = computed(() => {
     const q = this.search();
-    return this.acc.tournaments().filter((t) => searchMatches(`${tournamentTitle(t)} ${t.clubs?.name ?? ''}`, q));
+    const season = this.acc.seasons().find((s) => s.id === this.seasonFilter());
+    return this.acc
+      .tournaments()
+      .filter((t) => !season || (t.date >= season.starts_on && t.date <= season.ends_on))
+      .filter((t) => searchMatches(`${tournamentTitle(t)} ${t.clubs?.name ?? ''}`, q));
   });
 
   protected val(e: Event): string {

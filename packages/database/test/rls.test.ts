@@ -720,3 +720,32 @@ describe("effectif d'une équipe", () => {
     await db.exec(file);
   });
 });
+
+describe('tournoi validé : figé', () => {
+  const insert = "insert into public.tournament_events (id, tournament_id, event, at) values (gen_random_uuid(), $1, '{\"type\":\"score_entered\"}', now())";
+
+  it("l'organisateur ne rouvre plus par l'API un tournoi validé, l'administrateur si", async () => {
+    await as(ORGA, 'select public.close_tournament($1)', [tournamentId]);
+    await as(ADMIN, 'select public.validate_results($1)', [tournamentId]);
+    await rejected(ORGA, 'update public.tournaments set closed_at = null where id = $1', [tournamentId]);
+    await rejected(ORGA, 'update public.tournaments set closed_by = null where id = $1', [tournamentId]);
+    expect(await as(ORGA, 'select public.reopen_tournament($1) as r', [tournamentId])).toEqual([{ r: expect.stringContaining('déjà validés') }]);
+    expect(await as(ADMIN, 'update public.tournaments set closed_at = null where id = $1 returning id', [tournamentId])).toHaveLength(1);
+  });
+
+  it("avant la validation, l'organisateur peut encore rouvrir directement ; après, plus de score sauf l'administrateur", async () => {
+    await as(ORGA, 'select public.close_tournament($1)', [tournamentId]);
+    expect(await as(ORGA, 'update public.tournaments set closed_at = null where id = $1 returning id', [tournamentId])).toHaveLength(1);
+    expect(await as(ORGA, insert + ' returning id', [tournamentId])).toHaveLength(1);
+    await as(ADMIN, 'select public.validate_results($1)', [tournamentId]);
+    await rejected(ORGA, insert, [tournamentId]);
+    await rejected(SCORER, insert, [tournamentId]);
+    expect(await as(ADMIN, insert + ' returning id', [tournamentId])).toHaveLength(1);
+  });
+
+  it('la migration est relançable', async () => {
+    const file = readFileSync(join(MIGRATIONS, '20261210150000_validated_results_frozen.sql'), 'utf8');
+    await db.exec(file);
+    await db.exec(file);
+  });
+});

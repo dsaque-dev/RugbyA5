@@ -53,7 +53,7 @@ import { registrationWindow } from './tournament-label';
             </select>
           </label>
           <label>Jour
-            <select (change)="day.set(dayOf($event))"><option value="sunday">Dimanche</option><option value="saturday">Samedi</option></select>
+            <select (change)="day.set(dayOf($event))"><option value="saturday">Samedi</option><option value="sunday">Dimanche</option></select>
           </label>
           <label>Demi-journée
             <select (change)="half.set(halfOf($event))"><option value="morning">Matin</option><option value="afternoon">Après-midi</option></select>
@@ -73,7 +73,7 @@ export class AttributionGrid {
   protected readonly message = signal('');
   protected readonly selectedKey = signal('');
   protected readonly clubId = signal('');
-  protected readonly day = signal<'saturday' | 'sunday'>('sunday');
+  protected readonly day = signal<'saturday' | 'sunday'>('saturday');
   protected readonly half = signal<'morning' | 'afternoon'>('morning');
 
   private readonly data = computed(() => attributionGrid(this.season(), this.acc.tournaments(), this.acc.offers(), this.acc.clubs()));
@@ -112,7 +112,7 @@ export class AttributionGrid {
     const todo = this.acc.tournaments().filter((t) => t.season_date_id === dateId && t.clubs && !t.published);
     const windows = todo.map((t) => ({ t, w: registrationWindow(t.date, 7) })).filter((x) => x.w.closes);
     if (windows.length === 0) {
-      this.message.set(`${label} : aucun tournoi attribué à ouvrir (déjà ouverts, sans club, ou clôture déjà passée).`);
+      this.message.set(`${label} : aucun tournoi attribué à ouvrir (déjà ouverts, sans club, ou clôture déjà passée). Pour une date trop proche, ouvre le tournoi à la main : Administration › Tournois › Modifier, avec ta propre date de clôture.`);
       return;
     }
     if (!(await this.dialog.ask(`Ouvrir les inscriptions de ${windows.length} tournoi(s) de ${label}, clôture 7 jours avant à 23 h 59, et les publier ?`, 'Ouvrir'))) return;

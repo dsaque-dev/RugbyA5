@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import type { MatchState, SignRole } from '@rugby-a5/tournament';
+import { ConfirmService } from './confirm';
 import { fieldNumbers, fieldQueue, nextSignRole } from './field-queue';
 import { formatTime } from './formats';
 import { SignaturePad } from './signature-pad';
@@ -54,20 +55,25 @@ import { TournamentService } from './tournament.service';
           </div>
           <button type="button" class="field-big" (click)="validate(m)">Valider le score {{ homeTries() }} - {{ awayTries() }}</button>
           <p>
-            <button type="button" class="link" (click)="svc.declareForfeit(m.id, 'home')">Forfait {{ name(m.homeId) }}</button>
-            <button type="button" class="link" (click)="svc.declareForfeit(m.id, 'away')">Forfait {{ name(m.awayId) }}</button>
+            <button type="button" class="link" (click)="forfeit(m, 'home')">Forfait {{ name(m.homeId) }}</button>
+            <button type="button" class="link" (click)="forfeit(m, 'away')">Forfait {{ name(m.awayId) }}</button>
           </p>
         }
         @if (message()) { <p class="warn">{{ message() }}</p> }
       </article>
       @if (upcoming(); as n) { <p class="muted">Ensuite : {{ name(n.homeId) }} contre {{ name(n.awayId) }} à {{ time(n) }}.</p> }
     } @else {
-      <p class="muted">Terrain {{ field() }} : plus aucun match à jouer ni à signer.</p>
+      @if (waiting(); as w) {
+        <p class="warn" role="status">Terrain {{ field() }} : en attente des résultats des autres matchs. Prochain match à {{ time(w) }} ({{ w.stage === 'pool' ? 'poule' : 'classement' }}) : il s'affichera ici dès qu'il sera prêt.</p>
+      } @else {
+        <p class="muted">Terrain {{ field() }} : plus aucun match à jouer ni à signer.</p>
+      }
     }
   `,
 })
 export class FieldMode {
   protected readonly svc = inject(TournamentService);
+  private readonly dialog = inject(ConfirmService);
   protected readonly field = signal(1);
   protected readonly message = signal('');
   private readonly skipped = signal<ReadonlySet<string>>(new Set());
@@ -79,6 +85,10 @@ export class FieldMode {
   private readonly queue = computed(() => fieldQueue(this.matches(), this.field(), this.skipped()));
   protected readonly current = computed(() => this.queue()[0]);
   protected readonly upcoming = computed(() => this.queue()[1]);
+  /** Plus rien de prêt sur ce terrain, mais des matchs attendent encore le résultat d'autres matchs (poule de l'autre terrain). */
+  protected readonly waiting = computed(() =>
+    this.queue().length > 0 ? undefined : this.matches().filter((m) => m.field === this.field() && m.status === 'waiting').sort((a, b) => a.slot - b.slot)[0],
+  );
 
   protected readonly homeTries = computed(() => this.count('home'));
   protected readonly awayTries = computed(() => this.count('away'));
@@ -103,6 +113,12 @@ export class FieldMode {
     const cur = { home: this.homeTries(), away: this.awayTries() };
     cur[side] = Math.max(0, cur[side] + d);
     this.tries.update((t) => ({ ...t, [m.id]: cur }));
+  }
+
+  /** Un forfait ne se défait que dans l'onglet Matchs : on demande confirmation. */
+  protected async forfeit(m: MatchState, side: 'home' | 'away'): Promise<void> {
+    const name = this.name(side === 'home' ? m.homeId : m.awayId);
+    if (await this.dialog.ask(`Déclarer le forfait de ${name} ?`, 'Déclarer le forfait', true)) await this.svc.declareForfeit(m.id, side);
   }
 
   protected async validate(m: MatchState): Promise<void> {

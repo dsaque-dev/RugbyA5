@@ -38,7 +38,7 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account' | 'admi
       @switch (section()) {
         @case ('home') {
           <section class="home">
-            <img src="logo-5.png" alt="Rugby à 5" class="banner" />
+            <img src="logo-5.png" alt="Rugby à 5" class="hero" />
             <h2>Rugby A 5 - LIFR</h2>
             <div class="tiles">
               @if (acc.canRunTournaments()) { <button type="button" class="primary" (click)="go('create')">Nouveau tournoi</button> }
@@ -61,7 +61,7 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account' | 'admi
               <div class="todo">
                 <h3>Résultats à valider</h3>
                 @for (t of toValidate(); track t.id) {
-                  <button type="button" class="card" (click)="svc.openForEntry(t.id)">
+                  <button type="button" class="card" (click)="openToValidate(t.id)">
                     <strong>{{ titleOf(t) }}</strong>
                     <span>{{ fr(t.date) }} · clôturé par l'organisateur : vérifier et envoyer au classement</span>
                   </button>
@@ -115,7 +115,7 @@ type Section = 'home' | 'tournaments' | 'create' | 'ranking' | 'account' | 'admi
                     <button type="button" class="card" (click)="fileId.set(t.id)">
                       <strong>{{ titleOf(t) }}</strong>
                       <span>{{ fr(t.date) }}, {{ t.half_day === 'morning' ? 'matin' : 'après-midi' }}{{ t.clubs ? ' · ' + t.clubs.name : '' }}{{ t.venue ? ' · ' + t.venue : '' }}</span>
-                      <span class="state">{{ phaseOfRow(t) }}</span>
+                      <span class="state">{{ phaseOfRow(t) }} · ouvrir la fiche d'organisation</span>
                     </button>
                   </div>
                 }
@@ -276,6 +276,7 @@ export class App implements OnInit {
   protected go(section: Section): void {
     this.svc.close();
     this.prepareId.set(null);
+    this.fileId.set(null);
     this.section.set(section);
   }
 
@@ -283,6 +284,13 @@ export class App implements OnInit {
   protected jumpTo(tournamentId?: string, teamId?: string): void {
     this.acc.jump.set({ tab: 'inscriptions', tournamentId, teamId });
     this.go('account');
+  }
+
+  /** Accueil de l'administrateur : charge le tournoi clôturé puis passe à l'écran Tournois pour le vérifier et l'envoyer. */
+  protected async openToValidate(tournamentId: string): Promise<void> {
+    this.fileId.set(null);
+    await this.svc.openForEntry(tournamentId);
+    this.section.set('tournaments');
   }
 
   protected prepare(tournamentId: string): void {
