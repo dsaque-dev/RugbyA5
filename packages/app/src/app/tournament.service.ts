@@ -87,6 +87,25 @@ export class TournamentService {
     return true;
   }
 
+  /**
+   * Ouvre en saisie un tournoi du calendrier : la copie de cet appareil s'il y en a une, sinon le programme et les scores sont
+   * chargés depuis la base (autre appareil, table de marque). Renvoie false si le programme n'est pas publié.
+   */
+  async openForEntry(dbId: string): Promise<boolean> {
+    const local = this.list().find((l) => l.dbTournamentId === dbId);
+    if (local) {
+      await this.open(local.id);
+      return true;
+    }
+    const found = await this.remote.fetchPublic(dbId);
+    if (!found) return false;
+    await this.store.saveTournament(found.tournament);
+    for (const e of found.events) await this.store.addEvent(found.tournament.id, e);
+    await this.refresh();
+    await this.open(found.tournament.id);
+    return true;
+  }
+
   /** Recharge le journal d'un tournoi publié ouvert en lecture seule. */
   async reloadPublic(): Promise<void> {
     const id = this.current()?.dbTournamentId;

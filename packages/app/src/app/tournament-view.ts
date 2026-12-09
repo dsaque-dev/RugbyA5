@@ -1,3 +1,4 @@
+import { AccountService } from './account.service';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { placementPlaces, type Side } from '@rugby-a5/rules';
 import { finalRanking, type MatchState, type SignRole } from '@rugby-a5/tournament';
@@ -36,6 +37,9 @@ export function lowerFirst(text: string): string {
         @if (svc.readOnly()) {
           <p class="muted">Lecture seule · mise à jour automatique toutes les 30 secondes.
             <button type="button" class="link" (click)="svc.reloadPublic()">Actualiser</button></p>
+          @if (t.dbTournamentId && acc.canEnter(t.dbTournamentId)) {
+            <p><button type="button" class="primary" (click)="enter(t.dbTournamentId)">Saisir les scores sur cet appareil</button></p>
+          }
         } @else if (t.dbTournamentId) {
           <p class="sync" [class.ok]="indicator().tone === 'ok'" [class.alert]="indicator().tone === 'alert'" role="status">{{ indicator().text }}</p>
         }
@@ -171,6 +175,7 @@ export class TournamentView {
   }
 
   protected readonly svc = inject(TournamentService);
+  protected readonly acc = inject(AccountService);
   protected readonly signRoles: SignRole[] = ['home', 'away', 'referee', 'referee2'];
   protected readonly signing = signal<{ matchId: string; role: SignRole } | null>(null);
   protected readonly signMessage = signal('');
@@ -184,6 +189,10 @@ export class TournamentView {
   protected signedSummary(m: MatchState): string {
     const done = this.signRoles.filter((r) => m.signatures[r] === 'valid').map((r) => lowerFirst(this.signLabel(m, r)));
     return done.length > 0 ? `Match signé : ${done.join(', ')}.` : '';
+  }
+
+  protected async enter(dbId: string): Promise<void> {
+    if (!(await this.svc.openForEntry(dbId))) this.signMessage.set("Le programme de ce tournoi n'est pas encore publié.");
   }
 
   protected async saveSignature(matchId: string, role: SignRole, signature: Signature): Promise<void> {
