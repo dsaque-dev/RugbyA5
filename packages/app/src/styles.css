@@ -162,3 +162,11 @@ svg.signature-view { width: 100%; max-width: 220px; height: auto; border-bottom:
 .phase { display: inline-block; padding: 0.1rem 0.6rem; border-radius: 999px; background: var(--accent-soft, #e6efff); font-weight: 600; margin-right: 0.5rem; }
 .checklist { list-style: none; padding: 0; display: grid; gap: 0.3rem; }
 .checklist li.done { color: var(--ok, #1b7a3a); }
+
+.grid-scroll { overflow-x: auto; }
+.attribution th, .attribution td { white-space: nowrap; }
+.attribution .cell { width: 100%; min-width: 6.5rem; }
+.attribution .cell.done { background: var(--ok-soft, #e3f5e8); }
+.attribution .cell.pending { background: var(--warn-soft, #fff3d6); }
+.attribution .cell.active { outline: 2px solid var(--accent, #2b5cd6); }
+.attribution-panel { margin-top: 0.8rem; }

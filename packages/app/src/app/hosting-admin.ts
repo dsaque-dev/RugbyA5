@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { AccountService, TEAM_CATEGORIES, type HostingOffer } from './account.service';
+import { AttributionGrid } from './attribution-grid';
 import { currentSeason, existingTournament, wishLabel } from './hosting';
 import { dateLabel, frWeekend } from './season-calendar';
 
 /** Administrateur : candidatures par date, attribution des tournois, représentants des clubs. */
 @Component({
   selector: 'app-hosting-admin',
+  imports: [AttributionGrid],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (message()) { <p class="banner">{{ message() }}</p> }
@@ -21,6 +23,7 @@ import { dateLabel, frWeekend } from './season-calendar';
         <input type="date" [value]="deadline() ?? s.hosting_offers_close_on ?? ''" (input)="deadline.set(val($event))" />
         <button type="button" class="link" (click)="saveDeadline(s.id)">Enregistrer</button></p>
     }
+    @if (season(); as s) { <app-attribution-grid [season]="s" /> }
     <h3>Candidatures par date</h3>
     @for (g of groups(); track g.id) {
       <h4>{{ g.label }} · {{ g.weekend }}</h4>

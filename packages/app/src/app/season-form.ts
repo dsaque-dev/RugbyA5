@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { AccountService } from './account.service';
-import { buildSeasonDates, dateLabel, frDate, frWeekend } from './season-calendar';
+import { buildSeasonDates, dateLabel, frDate, frWeekend, nextSeasonDraft } from './season-calendar';
 
 @Component({
   selector: 'app-season-form',
@@ -11,6 +11,7 @@ import { buildSeasonDates, dateLabel, frDate, frWeekend } from './season-calenda
         <strong>{{ s.label }}</strong>
         <span>Du {{ fr(s.starts_on) }} au {{ fr(s.ends_on) }}</span>
         <span>Candidatures des clubs jusqu'au {{ s.hosting_offers_close_on ? fr(s.hosting_offers_close_on) : 'non fixé' }}</span>
+        <button type="button" class="link" (click)="copyFrom(s)">Préparer la saison suivante à partir de celle-ci</button>
         <table class="calendar">
           <tbody>
             @for (d of sorted(s.season_dates); track d.kind + d.round_number) {
@@ -103,6 +104,22 @@ export class SeasonForm {
     const next = [...list()];
     next[i] = value;
     list.set(next);
+  }
+
+  /** Remplit le formulaire avec la saison suivante : mêmes week-ends décalés d'un an, à ajuster. */
+  protected copyFrom(s: Parameters<typeof nextSeasonDraft>[0]): void {
+    const d = nextSeasonDraft(s);
+    this.name.set(d.label);
+    this.starts.set(d.starts_on);
+    this.ends.set(d.ends_on);
+    this.closes.set(d.hosting_offers_close_on);
+    this.openCount.set(d.opens.length);
+    this.feriaCount.set(d.ferias.length);
+    this.opens.set(d.opens);
+    this.ferias.set(d.ferias);
+    this.final.set(d.final);
+    this.message.set('');
+    this.adding.set(true);
   }
 
   protected async create(): Promise<void> {
