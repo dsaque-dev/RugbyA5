@@ -2,6 +2,8 @@
   // Publication de l'appli Angular sur Cloudflare (Workers, fichiers statiques).
   "name": "rugby-a5",
   "compatibility_date": "2026-12-09",
+  // Requis par « wrangler preview », la commande des builds de branche sur Cloudflare.
+  "previews": {},
   "assets": {
     "directory": "./packages/app/dist/app/browser",
     // Appli à page unique : tout lien direct (/compte, /tournois…) renvoie index.html.
